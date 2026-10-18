@@ -1,0 +1,13 @@
+{
+  "id": "P016",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I send a security questionnaire before anything that can unmask account numbers or SINs gets near a replica, and this stops there: I cannot tell who the company is, where the classifications and audit are hosted, or which subprocessors are in the path. A login token instead of our SSO is something I would have to defend on the next customer questionnaire, and I will not.",
+  "objection": "Identity, hosting, and subprocessors are still a one-page shrug, and the front door is a token rather than our single sign-on.",
+  "would_change_my_mind": "A completed questionnaire that names the legal entity, the hosting, and every subprocessor, with company single sign-on instead of a token.",
+  "price_too_cheap": 5000,
+  "price_cheap": 12000,
+  "price_expensive": 24000,
+  "price_too_expensive": 40000
+}

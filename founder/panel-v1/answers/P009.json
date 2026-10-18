@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I still grant production access with a ticket, so the gap is real, but login is a token I set, which means the access log is whoever holds that token. I send a security questionnaire and I stop when identity is that vague.",
+  "objection": "I will not trust an approval or an access log if the user is whoever set a header.",
+  "would_change_my_mind": "Company single sign-on so every request and approval is a named person, plus a questionnaire that states hosting and every subprocessor in plain language.",
+  "price_too_cheap": 5000,
+  "price_cheap": 15000,
+  "price_expensive": 40000,
+  "price_too_expensive": 80000
+}

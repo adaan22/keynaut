@@ -1,0 +1,16 @@
+{
+  "business": "SuperBase for Data Access",
+  "unit": "client-month",
+  "price": 2000,
+  "variable": [
+    {"label": "Expected refunds at a 25% claim rate (estimate) on the $24,000 year, spread over 12 months", "cost": 500}
+  ],
+  "fixed_monthly": [
+    {"label": "Founder draw (estimate; no wage was quoted)", "cost": 8000}
+  ],
+  "startup": [],
+  "days_per_month": 30,
+  "capacity_per_day": 0.5,
+  "plan_per_day": 0,
+  "ramp_per_day": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}

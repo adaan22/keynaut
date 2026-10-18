@@ -1,0 +1,8 @@
+replicaCount: 1
+image:
+  repository: superbase-api
+  tag: latest
+service:
+  port: 3001
+postgresql:
+  enabled: true

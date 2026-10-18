@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I still hand out production access on a ticket or a shared role, and $24,000 is a number I could take to finance. I will not put a token login that guesses at names, account numbers, and social insurance numbers on a replica an auditor will treat as the control.",
+  "objection": "The refund pays me back only if the PDF never arrives, not if the mask is wrong, and the login is a token someone can pass around. I would be paying for a false inventory of who can see customer data.",
+  "would_change_my_mind": "Single sign-on on every request and approval, and masking only on columns we have classified ourselves.",
+  "price_too_cheap": 5000,
+  "price_cheap": 12000,
+  "price_expensive": 24000,
+  "price_too_expensive": 50000
+}

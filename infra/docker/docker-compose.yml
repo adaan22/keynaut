@@ -1,0 +1,143 @@
+name: superbase
+
+x-logging: &json-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: superbase
+      POSTGRES_PASSWORD: superbase
+      POSTGRES_DB: superbase
+    ports:
+      - "5432:5432"
+    volumes:
+      - superbase_meta:/var/lib/postgresql/data
+    logging: *json-logs
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U superbase -d superbase"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  source-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: replica
+      POSTGRES_PASSWORD: replica
+      POSTGRES_DB: production
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./init-source.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+    logging: *json-logs
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U replica -d production"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Reach sibling containers via published host ports. Some environments
+      # (restricted Docker bridges) block container-to-container TCP.
+      DATABASE_URL: postgres://superbase:superbase@host.docker.internal:5432/superbase
+      ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      PORT: 3001
+      HOST: 0.0.0.0
+      CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+      PUBLIC_API_URL: http://localhost:3001
+      PUBLIC_WEB_URL: http://localhost:3000
+      SESSION_SECRET: ${SESSION_SECRET:-superbase-local-session-secret-min-32-chars}
+      COOKIE_SECURE: "false"
+      SSO_DEV_ENABLED: ${SSO_DEV_ENABLED:-true}
+      SSO_GOOGLE_CLIENT_ID: ${SSO_GOOGLE_CLIENT_ID:-}
+      SSO_GOOGLE_CLIENT_SECRET: ${SSO_GOOGLE_CLIENT_SECRET:-}
+      SSO_GOOGLE_HOSTED_DOMAIN: ${SSO_GOOGLE_HOSTED_DOMAIN:-}
+      SSO_OKTA_ISSUER: ${SSO_OKTA_ISSUER:-}
+      SSO_OKTA_CLIENT_ID: ${SSO_OKTA_CLIENT_ID:-}
+      SSO_OKTA_CLIENT_SECRET: ${SSO_OKTA_CLIENT_SECRET:-}
+      SSO_AZURE_TENANT_ID: ${SSO_AZURE_TENANT_ID:-}
+      SSO_AZURE_CLIENT_ID: ${SSO_AZURE_CLIENT_ID:-}
+      SSO_AZURE_CLIENT_SECRET: ${SSO_AZURE_CLIENT_SECRET:-}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      DEMO_SOURCE_HOST: host.docker.internal
+      DEMO_SOURCE_PORT: "5433"
+      DEMO_SOURCE_USER: replica
+      DEMO_SOURCE_PASSWORD: replica
+      DEMO_SOURCE_DATABASE: production
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_INTERVAL_MS: ${WORKER_INTERVAL_MS:-2000}
+      SCAN_MAX_ATTEMPTS: ${SCAN_MAX_ATTEMPTS:-3}
+    ports:
+      - "3001:3001"
+    logging: *json-logs
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 25s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      source-db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001
+        NEXT_PUBLIC_DEFAULT_REPLICA_HOST: host.docker.internal
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NEXT_PUBLIC_DEFAULT_REPLICA_HOST: host.docker.internal
+    ports:
+      - "3000:3000"
+    logging: *json-logs
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+    depends_on:
+      api:
+        condition: service_healthy
+
+  cli:
+    profiles: ["cli"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.cli
+    environment:
+      SUPERBASE_API_URL: http://api:3001
+    depends_on:
+      - api
+
+volumes:
+  superbase_meta:

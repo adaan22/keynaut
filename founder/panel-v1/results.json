@@ -1,0 +1,161 @@
+{
+ "business": "SuperBase for Data Access",
+ "seed": 11026,
+ "dealt": 20,
+ "answered": 20,
+ "skipped": [],
+ "buys": 0,
+ "passes": 20,
+ "buy_rate": 0.0,
+ "by_segment": [
+  [
+   "Head of data or engineering",
+   7,
+   0.0
+  ],
+  [
+   "Security or compliance lead",
+   8,
+   0.0
+  ],
+  [
+   "Founder or CTO at the smaller end",
+   5,
+   0.0
+  ]
+ ],
+ "by_behaviour": [
+  [
+   "Loyal to the current ticket queue",
+   3,
+   0.0
+  ],
+  [
+   "Compares the AWS Marketplace price",
+   3,
+   0.0
+  ],
+  [
+   "Will not buy without a security review",
+   4,
+   0.0
+  ],
+  [
+   "Reads the reviews first",
+   3,
+   0.0
+  ],
+  [
+   "Already talking to a bigger vendor",
+   3,
+   0.0
+  ],
+  [
+   "Wants analysts unblocked this week",
+   4,
+   0.0
+  ]
+ ],
+ "by_income": [
+  [
+   "$217,000 and up",
+   7,
+   0.0
+  ],
+  [
+   "$190,000 to $217,000",
+   7,
+   0.0
+  ],
+  [
+   "under $190,000",
+   6,
+   0.0
+  ]
+ ],
+ "why_not": [
+  [
+   "trust",
+   8,
+   [
+    "I am not installing an unknown stack next to production. I send a security questionnaire and this stops on the first page: no company identity, no hosting, no subprocessors, and login is a token I set instead of our SSO.",
+    "I start with the reviews, and there are none, so I have nothing to trust. I am not going to learn the failure mode by signing on as the design partner for our replica."
+   ],
+   [
+    "P003",
+    "P005"
+   ]
+  ],
+  [
+   "habit",
+   7,
+   [
+    "Production access already goes through a ticket or a shared login, and that is the story I will take into the bank review. I am not standing up a second approval path for one replica in the same quarter.",
+    "Our tickets for this access are ugly and they already get us through the customer security questionnaire. I am not installing something next to Postgres or signing a design-partner contract this quarter for a process that is good enough."
+   ],
+   [
+    "P001",
+    "P002"
+   ]
+  ],
+  [
+   "price",
+   2,
+   [
+    "There is no price, so this is not a real offer. I look up the AWS Marketplace fee and the public contract before I take a call, and I will not sign a one-year design-partner contract this quarter on a number I have not seen.",
+    "There is no annual fee, so I will not sign a one-year design-partner contract. My analysts are waiting on a column this week, and a blank offer does not get them unblocked."
+   ],
+   [
+    "P010",
+    "P018"
+   ]
+  ],
+  [
+   "need",
+   2,
+   [
+    "Someone on my team is waiting on a column this week, and a one-year install that only talks to Postgres leaves that wait in place the moment we add another database. We are going to outgrow Postgres-only, so I will not make grants, masks, and the audit file depend on this replica.",
+    "I get through the customer security questionnaire every quarter with the access story we already have, and a six-figure platform already does column masking if a customer ever makes that the question. A design-partner year on one replica does not fill a hole I have this quarter."
+   ],
+   [
+    "P011",
+    "P015"
+   ]
+  ],
+  [
+   "convenience",
+   1,
+   [
+    "My analysts ask for a column and wait, and a grant that ends in a day is the only part of this that matches that. I would have to install it and keep it running, and I do not have a person for another security tool."
+   ],
+   [
+    "P004"
+   ]
+  ]
+ ],
+ "why_yes": [],
+ "flip": [
+  "If the request and the approval stayed in the ticket queue I already use, so nobody new had to own it.",
+  "If a customer rejected our questionnaire because tickets are not a column inventory and an access log, and this was a normal annual contract on AWS Marketplace with our SSO and a public contract I can read before anyone calls, I would buy it for the one replica.",
+  "A named company that answers identity, hosting, and subprocessors on my questionnaire, and replaces the shared token with our SSO.",
+  "Host it and sign it in with our SSO, so nobody on my team has to run it, and let me read the complaints from two fintechs my size before I pay.",
+  "A pattern of reviews from security leads at fintechs my size, complaints included, that made this the better buy than the six-figure platform for one Postgres replica.",
+  "If the grant stayed in the ticket queue I already use and there was nothing new to install next to the database.",
+  "If the vendor already on my short list walked away and this logged in through our company SSO, I would sign for the one replica.",
+  "If the platform I am already evaluating cannot land before the review, and login is our company single sign-on.",
+  "Company single sign-on so every request and approval is a named person, plus a questionnaire that states hosting and every subprocessor in plain language.",
+  "Publish the one-year fee and the contract on AWS Marketplace for one replica, at a number I can compare before anyone calls me.",
+  "If the column grant and the audit export covered the databases we add when we outgrow Postgres-only, I would sign this quarter and clear the request that is waiting.",
+  "If the analyst who asked this morning had those columns today, and the log showed their own company login, I would pay for the year.",
+  "If that platform could not grant one column for a day and let it expire, and this signed in with our company SSO so the questionnaire answer stayed clean.",
+  "A pattern of complaints from compliance leads who already took this export into a bank review and still judged it the better buy than the six-figure platform.",
+  "A customer pausing a deal until they see the column inventory and the 24-hour approvals, with the annual fee and the contract on AWS Marketplace so I can read both before a call.",
+  "A named company that answers identity, hosting, and subprocessors in writing, puts an annual price on the quote, and logs in through our SSO instead of a shared token.",
+  "A questionnaire I can actually file: legal name, where it runs, every subprocessor, and our own single sign-on instead of a token.",
+  "A written annual fee of $25,000 or less for one company and one replica.",
+  "If the short-list vendor walked away from Postgres and I had to retire that shared role this quarter, I would sign for the one replica with our company SSO.",
+  "Our company single sign-on on the log, with the approval staying in the ticket queue we already use. I would sign for the one replica."
+ ],
+ "purchases_first_month_per_buyer": null,
+ "price_answers": 20
+}

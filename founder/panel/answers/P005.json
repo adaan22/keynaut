@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I read the complaints before I believe a page like this, and there is nothing to read, because you are still on the first five installs. I am not putting column access to customer data on a token login I cannot check against anyone else's experience.",
+  "objection": "A six-figure platform already does this. I would be paying $24,000 to host a thinner version on one replica and to be an early install for a PDF of access I already grant with a ticket.",
+  "would_change_my_mind": "A run of reviews from security leads at companies my size, complaints included, that say they skipped the six-figure platform and an auditor still took the PDF.",
+  "price_too_cheap": 6000,
+  "price_cheap": 14000,
+  "price_expensive": 24000,
+  "price_too_expensive": 36000
+}

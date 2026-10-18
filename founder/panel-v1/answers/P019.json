@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I still grant production access with a ticket or a shared role, and that is ugly and good enough. If I replace it, the conversation already underway is Immuta, Apono, P0, or Satori, so I will not sign a design-partner year and install this on one replica this quarter.",
+  "objection": "The ticket I already approve is the whole workflow. This leaves me running another system, logging in with a token I set, for a 24-hour column grant that still leaves the shared role in place.",
+  "would_change_my_mind": "If the short-list vendor walked away from Postgres and I had to retire that shared role this quarter, I would sign for the one replica with our company SSO.",
+  "price_too_cheap": 5000,
+  "price_cheap": 15000,
+  "price_expensive": 28000,
+  "price_too_expensive": 48000
+}

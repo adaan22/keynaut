@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I start with the reviews, and there are none, so I have nothing to trust. I am not going to learn the failure mode by signing on as the design partner for our replica.",
+  "objection": "A six-figure platform already does this. I still grant production access with a ticket, and that stays until I can read how a smaller tool actually failed for a fintech like mine.",
+  "would_change_my_mind": "A pattern of reviews from security leads at fintechs my size, complaints included, that made this the better buy than the six-figure platform for one Postgres replica.",
+  "price_too_cheap": 8000,
+  "price_cheap": 20000,
+  "price_expensive": 50000,
+  "price_too_expensive": 100000
+}

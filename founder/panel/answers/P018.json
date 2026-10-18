@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "timing",
+  "reason": "Someone on my team is waiting on a column today, and this is a co-install with the founder, five companies this quarter, and a PDF inside fourteen days. I pay to clear that wait this week, and this does not.",
+  "objection": "After it is in, the grant still dies within a day and login is a token on a box we host, so the same analyst is back in line tomorrow.",
+  "would_change_my_mind": "If the analyst waiting on a column had it the same day under our company login, I would pay the $24,000.",
+  "price_too_cheap": 4000,
+  "price_cheap": 10000,
+  "price_expensive": 24000,
+  "price_too_expensive": 40000
+}

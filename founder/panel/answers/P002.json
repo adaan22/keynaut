@@ -1,0 +1,13 @@
+{
+  "id": "P002",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Our current tickets are ugly and they already get us through the customer security questionnaire every quarter. I am not paying $24,000 to host a founder install on one replica for a process that is good enough.",
+  "objection": "I look up the AWS Marketplace price and the public contract before I take a call. A one-page note and a shared token never get me onto that call, and I would have to explain that token on the next questionnaire.",
+  "would_change_my_mind": "If a customer rejected our questionnaire because tickets are not a column inventory and an access log, and this was a normal annual contract on AWS Marketplace with our SSO and a public contract I can read before anyone calls, I would buy it for the one replica.",
+  "price_too_cheap": 5000,
+  "price_cheap": 12000,
+  "price_expensive": 24000,
+  "price_too_expensive": 40000
+}

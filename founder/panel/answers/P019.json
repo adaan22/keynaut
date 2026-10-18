@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Our tickets are ugly and they already get through the audit, and I'm already in a renewal with a vendor that covers more than one replica, so I'm not standing up another access path I have to host.",
+  "objection": "A token instead of our SSO, on a tool that can unmask account numbers, and it only sits on one replica while the shared role stays in place.",
+  "would_change_my_mind": "If it used our company SSO on the database we actually grant access to, I would buy it for this audit cycle while the other renewal is still open.",
+  "price_too_cheap": 5000,
+  "price_cheap": 12000,
+  "price_expensive": 25000,
+  "price_too_expensive": 40000
+}

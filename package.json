@@ -1,0 +1,26 @@
+{
+  "name": "superbase",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted platform for safe production data access — scan, mask, JIT unmask, audit.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c green,blue \"npm run dev -w @superbase/api\" \"npm run dev -w @superbase/web\"",
+    "dev:api": "npm run dev -w @superbase/api",
+    "dev:web": "npm run dev -w @superbase/web",
+    "build": "npm run build -w @superbase/shared && npm run build -w @superbase/api && npm run build -w @superbase/cli && npm run build -w @superbase/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

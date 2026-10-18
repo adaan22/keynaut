@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "Someone on my team is waiting on a column this week, and a one-year install that only talks to Postgres leaves that wait in place the moment we add another database. We are going to outgrow Postgres-only, so I will not make grants, masks, and the audit file depend on this replica.",
+  "objection": "We are going to outgrow Postgres-only. A year on one replica is me paying to rebuild column access as soon as we do.",
+  "would_change_my_mind": "If the column grant and the audit export covered the databases we add when we outgrow Postgres-only, I would sign this quarter and clear the request that is waiting.",
+  "price_too_cheap": 6000,
+  "price_cheap": 15000,
+  "price_expensive": 35000,
+  "price_too_expensive": 70000
+}

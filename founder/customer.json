@@ -1,0 +1,35 @@
+{
+  "business": "SuperBase for Data Access",
+  "target": "The person who can say yes to a security tool at a fintech or accounting-technology company of about 50 to 500 people that runs Postgres",
+  "where": "Online. The buyer installs the software next to their own database. No city.",
+  "age": [28, 55],
+  "segments": [
+    {"name": "Security or compliance lead", "share": 0.40, "income": [140000, 220000]},
+    {"name": "Head of data or engineering", "share": 0.35, "income": [150000, 240000]},
+    {"name": "Founder or CTO at the smaller end", "share": 0.25, "income": [120000, 200000]}
+  ],
+  "behaviours": [
+    {"name": "Will not buy without a security review", "share": 0.22, "how": "Sends a questionnaire and stops if identity, hosting, and subprocessors are vague."},
+    {"name": "Loyal to the current ticket queue", "share": 0.16, "how": "Production access already goes through a ticket or a shared login, and that is familiar."},
+    {"name": "Compares the AWS Marketplace price", "share": 0.16, "how": "Looks up the public contract before taking a call."},
+    {"name": "Reads the reviews first", "share": 0.14, "how": "Trusts a pattern of complaints more than a homepage."},
+    {"name": "Wants analysts unblocked this week", "share": 0.18, "how": "Feels the pain when a teammate is waiting on a column."},
+    {"name": "Already talking to a bigger vendor", "share": 0.14, "how": "Has Immuta, Apono, P0, or Satori on a short list or in a renewal."}
+  ],
+  "objections": [
+    "I will not trust an audit log if the user is whoever set a header",
+    "I am not installing an unknown stack next to production",
+    "We are going to outgrow Postgres-only",
+    "A six-figure platform already does this",
+    "Classification will miss a column or block the team",
+    "I do not have a person to run another security tool",
+    "There is no price, so this is not a real offer",
+    "Our current tickets are ugly and good enough"
+  ],
+  "habits": [
+    "you answer a customer security questionnaire at least once a quarter",
+    "you still grant production access with a ticket or a shared role",
+    "your analysts ask for a column and wait",
+    "you have an audit or a bank review on the calendar"
+  ]
+}
