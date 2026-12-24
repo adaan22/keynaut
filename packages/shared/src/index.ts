@@ -407,6 +407,10 @@ export type Schedule = {
   intervalMinutes: number | null;
   /** How long a mismatch must survive before it counts as confirmed. */
   graceMinutes: number;
+  /** A "last updated" column. With one, most runs read only what changed. */
+  changeColumn: string | null;
+  /** How often to compare everything anyway, which also catches deletes. */
+  fullEveryHours: number;
 };
 
 export type Comparison = ComparisonDefinition &
@@ -441,6 +445,8 @@ export type Issue = {
 export type Run = {
   id: string;
   trigger: "manual" | "schedule";
+  mode: "full" | "changes";
+  rowsRead: number | null;
   startedAt: string;
   sourceRows: number | null;
   targetRows: number | null;
@@ -452,6 +458,8 @@ export type ComparisonResult = {
   sourceRows: number;
   targetRows: number;
   comparedFields: string[];
+  mode: "full" | "changes";
+  rowsRead: number;
   counts: Record<MismatchKind, number>;
   mismatches: Array<{
     key: Record<string, string>;

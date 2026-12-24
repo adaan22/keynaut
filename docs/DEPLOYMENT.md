@@ -34,6 +34,18 @@ Back up the metadata database and keep `ENCRYPTION_KEY` with it: without the key
 - Connections and comparisons are visible only to the person who created them.
 - Any signed-in user can point a connection at any host the API can reach. Restrict its outbound network.
 
+## Keeping query costs down
+
+- Give each comparison a "last updated" column. Runs then read rows changed since the last run (looking back an
+  extra `RECONCILE_OVERLAP_MINUTES`, default 60), plus suspects waiting out their grace window.
+- A full check runs every 24 hours by default. Only it notices deleted rows, rows whose column is empty or was
+  not updated, and fixes that did not touch the column.
+- In BigQuery, partition tables by that column. Looking up a row that only one side changed can still scan the
+  whole table, so clustering on the key helps too.
+- BigQuery and Snowflake comparisons run at most hourly with that column, and daily without it.
+- `RECONCILE_BQ_MAX_GB` (default 100) makes BigQuery refuse any single query above that size. It is a limit per
+  query, not per day. Also set a custom quota in your Google Cloud project.
+
 ## Database encryption
 
 `verify-full` checks the server certificate. For Cloud SQL, RDS and similar, paste the provider's CA

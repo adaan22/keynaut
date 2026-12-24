@@ -117,8 +117,8 @@ export const api = {
     request<{ runs: Run[]; issues: Issue[] }>(`/api/comparisons/${id}/history`),
   acknowledgeIssue: (id: string, issueId: string) =>
     request<{ ok: true }>(`/api/comparisons/${id}/issues/${issueId}/acknowledge`, { method: "POST", body: "{}" }),
-  runComparison: (id: string) =>
-    request<ComparisonResult>(`/api/comparisons/${id}/run`, { method: "POST", body: "{}" }),
+  runComparison: (id: string, full = false) =>
+    request<ComparisonResult>(`/api/comparisons/${id}/run`, { method: "POST", body: JSON.stringify({ full }) }),
   providers: () => request<{ providers: SsoProviderInfo[]; webUrl: string }>("/api/auth/providers"),
   me: () => request<User>("/api/auth/me"),
   logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST", body: "{}" }),

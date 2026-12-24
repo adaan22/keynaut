@@ -8,6 +8,7 @@ export function Results({ name, result, threeWay }: { name: string; result: Comp
     <section aria-label="Results" className="mb-8 border-2 border-ink bg-white p-5">
       <h2 className="app-title text-2xl">{name}</h2>
       <p className="app-mono mt-1 text-xs text-mute">
+        {result.mode === "changes" ? "Changes only: " : ""}
         {result.sourceRows.toLocaleString()} source rows · {result.targetRows.toLocaleString()} target rows ·
         compared {result.comparedFields.join(", ")}
       </p>

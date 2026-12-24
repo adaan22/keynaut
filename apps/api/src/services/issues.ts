@@ -27,6 +27,8 @@ export async function recordIssues(input: {
   comparisonId: string;
   tracked: Tracked[];
   complete: boolean;
+  /** Keys a changes-only run looked at; null when it looked at everything. */
+  checked: Record<string, string>[] | null;
   graceMinutes: number;
 }): Promise<number> {
   const now = new Date();
@@ -62,8 +64,9 @@ export async function recordIssues(input: {
       await client.query(
         `UPDATE comparison_issues
             SET status = CASE WHEN status = 'pending' THEN 'healed' ELSE 'resolved' END
-          WHERE comparison_id = $1 AND status IN ('pending', 'open') AND last_seen_at < $2`,
-        [input.comparisonId, now.toISOString()],
+          WHERE comparison_id = $1 AND status IN ('pending', 'open') AND last_seen_at < $2
+            AND ($3::jsonb IS NULL OR row_key IN (SELECT value FROM jsonb_array_elements($3::jsonb)))`,
+        [input.comparisonId, now.toISOString(), input.checked && JSON.stringify(input.checked)],
       );
     }
     await client.query("COMMIT");

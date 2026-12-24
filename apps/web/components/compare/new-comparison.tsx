@@ -135,6 +135,19 @@ export function NewComparison({
                 <Input id="fields" name="fields" placeholder="Blank means every shared column" />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="changeColumn">"Last updated" column</Label>
+                <Input id="changeColumn" name="changeColumn" placeholder="updated_at" />
+                <p className="text-xs text-mute">
+                  Runs then read only what changed. Without it, every run reads every row. In BigQuery, partition
+                  tables by this column to pay less.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="fullEveryHours">Full check every (hours)</Label>
+                <Input id="fullEveryHours" name="fullEveryHours" type="number" min={1} defaultValue={24} />
+                <p className="text-xs text-mute">Catches deleted rows and edits that did not set that column.</p>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="intervalMinutes">Runs</Label>
                 <IntervalSelect id="intervalMinutes" />
               </div>

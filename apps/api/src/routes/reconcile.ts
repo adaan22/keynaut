@@ -26,6 +26,8 @@ const ref = z.object({ table: z.string().max(200).optional(), query: z.string().
 const schedule = {
   intervalMinutes: z.number().int().min(1).max(10_080).nullable().default(null),
   graceMinutes: z.number().int().min(0).max(10_080).default(0),
+  changeColumn: z.string().max(128).nullable().default(null),
+  fullEveryHours: z.number().int().min(1).max(720).default(24),
 };
 
 const sourceBody = z.object({ name, type: z.string(), config: z.record(z.string(), z.string().max(20_000)) });
@@ -110,6 +112,10 @@ export async function reconcileRoutes(app: FastifyInstance) {
     }),
   );
   app.post("/api/comparisons/:id/run", (request, reply) =>
-    handle(request, reply, (actor) => runComparison(idParams.parse(request.params).id, actor)),
+    handle(request, reply, (actor) => runComparison(
+        idParams.parse(request.params).id,
+        actor,
+        z.object({ full: z.boolean().default(false) }).parse(request.body ?? {}).full,
+      )),
   );
 }
