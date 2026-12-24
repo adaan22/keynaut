@@ -11,6 +11,7 @@ import type {
   Issue,
   Run,
   Schedule,
+  SourceTable,
   ConnectorType,
   DataSource,
   CustomClassifier,
@@ -109,6 +110,11 @@ export const api = {
     body: ComparisonDefinition & Schedule & { name: string; sourceId: string; targetId: string },
   ) =>
     request<Comparison>("/api/comparisons", { method: "POST", body: JSON.stringify(body) }),
+  browseSource: (id: string) => request<{ tables: string[] }>(`/api/sources/${id}/tables`),
+  describeTable: (id: string, table: string) =>
+    request<SourceTable>(`/api/sources/${id}/columns?table=${encodeURIComponent(table)}`),
+  selectTables: (id: string, tables: string[]) =>
+    request<DataSource>(`/api/sources/${id}/tables`, { method: "PUT", body: JSON.stringify({ tables }) }),
   updateSchedule: (id: string, body: Schedule) =>
     request<Comparison>(`/api/comparisons/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteComparison: (id: string) =>

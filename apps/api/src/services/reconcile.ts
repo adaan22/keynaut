@@ -8,6 +8,7 @@ import type {
   DataSource,
   Run,
   Schedule,
+  SourceTable,
 } from "@superbase/shared";
 import { config } from "../config.js";
 import { decryptSecret, encryptSecret } from "../crypto/encrypt.js";
@@ -75,7 +76,7 @@ function startWorker<T>(request: unknown): Promise<T> {
   });
 }
 
-const SOURCE_SELECT = `id, name, type, created_at AS "createdAt"`;
+const SOURCE_SELECT = `id, name, type, created_at AS "createdAt", selected_tables AS "tables"`;
 const COMPARISON_SELECT = `c.id, c.name, c.source_id AS "sourceId", c.target_id AS "targetId",
   c.middle_id AS "middleId", c.definition, c.created_at AS "createdAt", c.created_by AS "createdBy",
   c.interval_minutes AS "intervalMinutes", c.grace_minutes AS "graceMinutes",
@@ -139,6 +140,30 @@ export async function deleteSource(id: string, actor: Actor): Promise<void> {
   await loadSource(id, actor.email);
   await query("DELETE FROM data_sources WHERE id = $1", [id]);
   await writeAudit({ actor, action: "source.deleted", resource: `source:${id}` });
+}
+
+const describe = async (source: Awaited<ReturnType<typeof loadSource>>, tables: string[]) =>
+  (await runWorker<{ tables: SourceTable[] }>({ action: "columns", source, tables })).tables;
+
+/** Everything the database offers. Nothing is read from the tables themselves. */
+export async function browseSource(id: string, actor: Actor): Promise<string[]> {
+  const source = await loadSource(id, actor.email);
+  return (await runWorker<{ tables: string[] }>({ action: "tables", source })).tables;
+}
+
+export async function describeTable(id: string, table: string, actor: Actor): Promise<SourceTable> {
+  return (await describe(await loadSource(id, actor.email), [table]))[0];
+}
+
+export async function selectTables(id: string, tables: string[], actor: Actor): Promise<DataSource> {
+  const source = await loadSource(id, actor.email);
+  const described = tables.length ? await describe(source, tables) : [];
+  const result = await query<DataSource>(
+    `UPDATE data_sources SET selected_tables = $2::jsonb WHERE id = $1 RETURNING ${SOURCE_SELECT}`,
+    [id, JSON.stringify(described)],
+  );
+  await writeAudit({ actor, action: "source.tables_selected", resource: `source:${id}`, metadata: { tables } });
+  return result.rows[0];
 }
 
 export async function listComparisons(actor: Actor): Promise<Comparison[]> {

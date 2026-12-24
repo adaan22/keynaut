@@ -4,6 +4,8 @@ Reads one JSON request on stdin and writes one JSON response on stdout.
 Credentials arrive on stdin so they never appear in the process list.
 
   {"action": "test",    "source": {...connection}}
+  {"action": "tables",  "source": {...}}                        # what can be picked
+  {"action": "columns", "source": {...}, "tables": ["schema.table"]}
   {"action": "compare", "source": {...}, "target": {...}, "sourceRef": {...},
    "targetRef": {...}, "keys": [...], "fields": [...], "maxRows": 1000000,
    "middle": {...}, "middleRef": {...},      # middle is optional
@@ -133,6 +135,58 @@ def test(request, workdir):
     with clients.get_data_client_ctx(connection_config(request["source"], workdir, "source"), verify_connection=True):
         pass
     return {"ok": True}
+
+
+SYSTEM_SCHEMAS = {"information_schema", "pg_catalog", "pg_toast", "mysql", "performance_schema", "sys"}
+MAX_LISTED = 5_000
+
+
+def tables(request, workdir):
+    from data_validation import clients
+
+    found = []
+    with clients.get_data_client_ctx(connection_config(request["source"], workdir, "source")) as client:
+        # Postgres calls these schemas and keeps "database" for something else; MySQL has only databases.
+        list_schemas = getattr(client, "list_schemas", None)
+        keyword = "schema" if list_schemas else "database"
+        for schema in sorted(list_schemas() if list_schemas else client.list_databases()):
+            if schema.lower() in SYSTEM_SCHEMAS or schema.startswith("pg_"):
+                continue
+            try:
+                names = client.list_tables(**{keyword: schema})
+            except Exception:  # a schema this user may not read
+                continue
+            found += [f"{schema}.{name}" for name in sorted(names)]
+            if len(found) >= MAX_LISTED:
+                break
+    return {"tables": found[:MAX_LISTED]}
+
+
+def columns(request, workdir):
+    from data_validation import clients
+
+    described = []
+    with clients.get_data_client_ctx(connection_config(request["source"], workdir, "source")) as client:
+        for table in request["tables"]:
+            schema = schema_of(client, {"table": table})
+            described.append({
+                "table": table,
+                "columns": [{"name": name, "type": str(kind).lstrip("!"), "time": kind.is_timestamp() or kind.is_date()}
+                            for name, kind in zip(schema.names, schema.types)],
+                "primaryKey": primary_key(client, table),
+            })
+    return {"tables": described}
+
+
+def primary_key(client, table):
+    """Only a suggestion for the form, so databases that cannot say are left blank."""
+    try:
+        from sqlalchemy import inspect
+
+        schema, name = table.split(".", 1)
+        return inspect(client.con).get_pk_constraint(name, schema=schema)["constrained_columns"]
+    except Exception:
+        return []
 
 
 def compare(request, workdir):
@@ -286,7 +340,7 @@ def main():
             with contextlib.redirect_stdout(sys.stderr):
                 if request.get("maxBytesBilled"):
                     limit_bigquery(int(request["maxBytesBilled"]))
-                result = {"test": test, "compare": compare}[request["action"]](request, workdir)
+                result = {"test": test, "tables": tables, "columns": columns, "compare": compare}[request["action"]](request, workdir)
         except Exception as error:  # reported to the caller, not swallowed
             result = {"error": safe_message(error, request)}
     json.dump(result, sys.stdout)

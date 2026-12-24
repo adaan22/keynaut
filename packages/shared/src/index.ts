@@ -390,7 +390,9 @@ export type ConnectorType = {
   fields: ConnectorField[];
 };
 
-export type DataSource = { id: string; name: string; type: string; createdAt: string };
+export type DataSource = { id: string; name: string; type: string; createdAt: string   /** The tables picked for comparing, with their columns as they were when picked. */
+  tables: SourceTable[];
+};
 
 export type ComparisonDefinition = {
   sourceRef: { table?: string; query?: string };
@@ -468,4 +470,11 @@ export type ComparisonResult = {
     fields: Array<{ name: string; source: string | null; target: string | null }>;
   }>;
   truncated: boolean;
+};
+
+export type SourceTable = {
+  /** schema.table */
+  table: string;
+  columns: Array<{ name: string; type: string; time: boolean }>;
+  primaryKey: string[];
 };

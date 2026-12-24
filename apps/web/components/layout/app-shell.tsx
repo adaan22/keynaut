@@ -20,11 +20,8 @@ import { api } from "@/lib/api";
 import { displayUser, useAuth } from "@/lib/auth";
 
 const GLOBAL_NAV = [
-  { href: "/", label: "Projects" },
-  { href: "/projects/new", label: "New project" },
   { href: "/connections", label: "Connections" },
   { href: "/compare", label: "Compare" },
-  { href: "/setup", label: "Setup" },
 ] as const;
 
 const MINIMAL = ["/login", "/setup", "/device"];
@@ -181,7 +178,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="mt-5 flex min-h-[240px] flex-1 flex-col px-7">
-          <DbStage tables={stageTables} hasProject={Boolean(projectId)} />
+          {projectId && <DbStage tables={stageTables} hasProject />}
         </div>
 
         <div className="mt-5 border-t border-white/25 px-7 py-5">
@@ -221,8 +218,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-[110rem] px-6 py-10 lg:px-12 lg:py-14 2xl:px-20">
           {user?.provider === "dev" && (
             <div role="note" className="hl mb-6 block px-4 py-2.5 text-sm font-semibold">
-              You are signed in with local development sign-in. It does not verify who you are, so approvals
-              made this way are not trustworthy evidence. Set up SSO before relying on them.
+              Local sign-in does not verify who you are. Keep this install private to your own machine.
             </div>
           )}
           {children}

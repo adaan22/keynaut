@@ -29,3 +29,15 @@ INSERT INTO invoices (customer_id, amount_cents, status, issued_on) VALUES
   (1, 125000, 'paid', '2026-01-15'),
   (2, 89000, 'open', '2026-02-03'),
   (3, 240500, 'paid', '2026-03-12');
+
+-- A copy that has drifted, to try comparing: one invoice missing, one changed.
+CREATE SCHEMA warehouse;
+CREATE TABLE warehouse.invoices (
+  id INTEGER PRIMARY KEY,
+  customer_id INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  issued_on DATE NOT NULL
+);
+INSERT INTO warehouse.invoices SELECT * FROM public.invoices WHERE id <> 2;
+UPDATE warehouse.invoices SET amount_cents = 999 WHERE id = 3;

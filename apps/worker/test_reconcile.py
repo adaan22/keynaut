@@ -65,6 +65,14 @@ class ReconcileTest(unittest.TestCase):
     def test_connection(self):
         self.assertEqual(run({"action": "test", "source": CONNECTION}), {"ok": True})
 
+    def test_lists_tables_and_describes_the_chosen_ones(self):
+        listed = run({"action": "tables", "source": CONNECTION})["tables"]
+        self.assertIn("it_app.orders", listed)
+        self.assertFalse([name for name in listed if name.startswith(("pg_catalog.", "information_schema."))])
+        described = run({"action": "columns", "source": CONNECTION, "tables": ["it_app.events"]})["tables"][0]
+        self.assertEqual(described["primaryKey"], ["id"])
+        self.assertEqual([c["name"] for c in described["columns"] if c["time"]], ["updated_at"])
+
     def test_finds_missing_and_changed_rows(self):
         result = compare()
         self.assertEqual(result["counts"], {"missing_in_target": 2, "missing_in_source": 0, "different": 1})

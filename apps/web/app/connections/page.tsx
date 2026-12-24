@@ -2,6 +2,7 @@
 
 import type { ConnectorType, DataSource } from "@superbase/shared";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 
 export default function ConnectionsPage() {
+  const router = useRouter();
   const [connectors, setConnectors] = useState<ConnectorType[]>([]);
   const [sources, setSources] = useState<DataSource[]>([]);
   const [type, setType] = useState("Postgres");
@@ -43,6 +45,8 @@ export default function ConnectionsPage() {
       const created = await api.createSource({ name: String(data.get("name")), type, config });
       setSources((rows) => [...rows, created]);
       form.reset();
+      // Picking tables is the next step.
+      router.push(`/connections/${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect");
     } finally {
@@ -82,6 +86,12 @@ export default function ConnectionsPage() {
                 {source.name}
               </span>
               <span className="app-mono ml-auto text-xs text-mute">{source.type}</span>
+              <span className="text-sm">
+                {source.tables.length === 0 ? "No tables chosen" : `${source.tables.length} chosen`}
+              </span>
+              <Button asChild size="sm">
+                <Link href={`/connections/${source.id}`}>Choose tables</Link>
+              </Button>
               <Button variant="outline" size="sm" onClick={() => void remove(source)}>
                 Delete
               </Button>

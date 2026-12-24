@@ -7,6 +7,9 @@ import { CONNECTORS } from "../services/connectors.js";
 import { issuesToCsv } from "../services/issues.js";
 import {
   acknowledgeIssue,
+  browseSource,
+  describeTable,
+  selectTables,
   comparisonHistory,
   createComparison,
   createSource,
@@ -29,6 +32,11 @@ const schedule = {
   changeColumn: z.string().max(128).nullable().default(null),
   fullEveryHours: z.number().int().min(1).max(720).default(24),
 };
+
+const tableName = z
+  .string()
+  .max(300)
+  .regex(/^[A-Za-z_][A-Za-z0-9_$-]*(\.[A-Za-z_][A-Za-z0-9_$-]*){1,2}$/, "Unsupported table name");
 
 const sourceBody = z.object({ name, type: z.string(), config: z.record(z.string(), z.string().max(20_000)) });
 const comparisonBody = z.object({
@@ -80,6 +88,25 @@ export async function reconcileRoutes(app: FastifyInstance) {
       const definition = checkDefinition(body);
       return createComparison({ ...body, definition }, actor);
     }),
+  );
+  app.get("/api/sources/:id/tables", (request, reply) =>
+    handle(request, reply, async (actor) => ({
+      tables: await browseSource(idParams.parse(request.params).id, actor),
+    })),
+  );
+  app.get("/api/sources/:id/columns", (request, reply) =>
+    handle(request, reply, (actor) =>
+      describeTable(idParams.parse(request.params).id, z.object({ table: tableName }).parse(request.query).table, actor),
+    ),
+  );
+  app.put("/api/sources/:id/tables", (request, reply) =>
+    handle(request, reply, (actor) =>
+      selectTables(
+        idParams.parse(request.params).id,
+        z.object({ tables: z.array(tableName).max(200) }).parse(request.body).tables,
+        actor,
+      ),
+    ),
   );
   app.patch("/api/comparisons/:id", (request, reply) =>
     handle(request, reply, (actor) =>
