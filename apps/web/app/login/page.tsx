@@ -50,11 +50,8 @@ function LoginForm() {
     <div className="mx-auto flex min-h-[80vh] max-w-lg flex-col justify-center">
       <div className="mb-8 text-center">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mute">Keynaut</p>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-ink">Sign in with company SSO</h1>
-        <p className="mt-2 text-sm text-body">
-          Audit events use your real name and email. This install is self-hosted, Postgres-only, one replica,
-          24-hour max unmask.
-        </p>
+        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-ink">Sign in</h1>
+        <p className="mt-2 text-sm text-body">Then connect your databases and choose the tables to compare.</p>
       </div>
 
       <Card>

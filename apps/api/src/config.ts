@@ -66,6 +66,9 @@ export const config = {
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean),
   reconcileMaxRows: Number(process.env.RECONCILE_MAX_ROWS ?? 500_000),
+  /** How far before the last run a changes-only run looks. */
+  reconcileOverlapMinutes: Number(process.env.RECONCILE_OVERLAP_MINUTES ?? 60),
+  reconcileBigQueryMaxBytes: Math.round(Number(process.env.RECONCILE_BQ_MAX_GB ?? 100) * 1e9),
   serviceToken: optional("SERVICE_TOKEN"),
   cliTokenTtlHours: Number(process.env.CLI_TOKEN_TTL_HOURS ?? 8),
   sso: {

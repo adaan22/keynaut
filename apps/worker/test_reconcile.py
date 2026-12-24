@@ -8,8 +8,13 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 import psycopg2
+
+sys.path.insert(0, os.path.dirname(__file__))
+import incremental  # noqa: E402
+import reconcile  # noqa: E402
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "reconcile.py")
 CONFIG = {
@@ -45,6 +50,13 @@ class ReconcileTest(unittest.TestCase):
                 cursor.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE; CREATE SCHEMA {schema};")
                 cursor.execute(f"CREATE TABLE {schema}.orders (id int primary key, status text, total numeric(10,2));"
                                f"INSERT INTO {schema}.orders SELECT g, 'ACTIVE', g FROM generate_series(1,100) g;")
+                cursor.execute(f"CREATE TABLE {schema}.events (id text primary key, total int, updated_at timestamptz);"
+                               f"INSERT INTO {schema}.events SELECT 'k' || g, g, '2020-01-01Z' FROM generate_series(1,100) g;")
+            # One new row not yet copied, one changed only downstream, one old break, one awkward key.
+            cursor.execute("INSERT INTO it_app.events VALUES ('new', 1, '2030-01-01Z'), ('o''k\\', 2, '2030-01-01Z');"
+                           "INSERT INTO it_wh.events VALUES ('o''k\\', 2, '2020-01-01Z');"
+                           "UPDATE it_wh.events SET total = 0, updated_at = '2030-01-01Z' WHERE id = 'k7';"
+                           "DELETE FROM it_wh.events WHERE id = 'k50';")
             # Row 5 is lost at hop 1, row 9 at hop 2, row 11 changes at hop 2.
             cursor.execute("DELETE FROM it_mid.orders WHERE id = 5; DELETE FROM it_wh.orders WHERE id IN (5, 9);"
                            "UPDATE it_wh.orders SET total = total + 1 WHERE id = 11;")
@@ -52,6 +64,14 @@ class ReconcileTest(unittest.TestCase):
 
     def test_connection(self):
         self.assertEqual(run({"action": "test", "source": CONNECTION}), {"ok": True})
+
+    def test_lists_tables_and_describes_the_chosen_ones(self):
+        listed = run({"action": "tables", "source": CONNECTION})["tables"]
+        self.assertIn("it_app.orders", listed)
+        self.assertFalse([name for name in listed if name.startswith(("pg_catalog.", "information_schema."))])
+        described = run({"action": "columns", "source": CONNECTION, "tables": ["it_app.events"]})["tables"][0]
+        self.assertEqual(described["primaryKey"], ["id"])
+        self.assertEqual([c["name"] for c in described["columns"] if c["time"]], ["updated_at"])
 
     def test_finds_missing_and_changed_rows(self):
         result = compare()
@@ -70,6 +90,50 @@ class ReconcileTest(unittest.TestCase):
 
     def test_row_limit(self):
         self.assertIn("limit", compare(maxRows=10)["error"])
+
+    def changes(self, **extra):
+        return compare(sourceRef={"table": "it_app.events"}, targetRef={"table": "it_wh.events"},
+                       changeColumn="updated_at", since="2029-01-01T00:00:00Z", **extra)
+
+    def test_changes_only_reads_changed_rows_and_looks_up_their_partners(self):
+        result = self.changes()
+        self.assertEqual(result["mode"], "changes")
+        self.assertEqual({m["key"]["id"]: m["kind"] for m in result["mismatches"]},
+                         {"new": "missing_in_target", "k7": "different"})
+        self.assertEqual(sorted(item["id"] for item in result["checked"]), ["k7", "new", "o'k\\"])
+        self.assertEqual(result["rowsRead"], 5)
+
+    def test_rechecks_suspects_that_did_not_change(self):
+        result = self.changes(recheck=[{"id": "k50"}])
+        self.assertIn("k50", [m["key"]["id"] for m in result["mismatches"]])
+
+    def test_reads_nothing_when_nothing_changed(self):
+        result = compare(sourceRef={"table": "it_app.events"}, targetRef={"table": "it_wh.events"},
+                         changeColumn="updated_at", since="2040-01-01T00:00:00Z")
+        self.assertEqual((result["rowsRead"], result["mismatches"], result["checked"]), (0, [], []))
+
+    def test_changes_only_with_custom_sql(self):
+        side = lambda schema: {"query": f"SELECT id, total, updated_at FROM {schema}.events"}
+        result = compare(sourceRef=side("it_app"), targetRef=side("it_wh"), changeColumn="updated_at",
+                         since="2029-01-01T00:00:00Z")
+        self.assertEqual(result["counts"], {"missing_in_target": 1, "missing_in_source": 0, "different": 1})
+
+    def test_literals_cannot_break_out(self):
+        hostile = "x\\' OR 1=1 --"
+        self.assertEqual(incremental.literal("Postgres", "a'b"), "'a''b'")
+        self.assertEqual(incremental.literal("BigQuery", hostile), "'x\\\\\\' OR 1=1 --'")
+        self.assertEqual(incremental.literal("MySQL", hostile), "'x\\\\'' OR 1=1 --'")
+        with self.assertRaises(Exception):
+            incremental.literal("Postgres", "1 OR 1=1", numeric=True)
+
+    def test_bigquery_queries_carry_the_byte_limit(self):
+        from google.cloud import bigquery
+
+        seen = []
+        with mock.patch.object(bigquery.Client, "query", lambda self, sql, job_config=None: seen.append(job_config)):
+            reconcile.limit_bigquery(1234)
+            bigquery.Client.query(None, "SELECT 1")
+        self.assertEqual(seen[0].maximum_bytes_billed, 1234)
 
     def test_errors_do_not_repeat_the_password_or_row_values(self):
         bad = {"query": "SELECT id, CAST(status AS int) AS n FROM it_app.orders"}

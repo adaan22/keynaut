@@ -7,14 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { IntervalSelect, readSchedule, SELECT_CLASS } from "./shared";
+import { findTable, TableSide, type Choice } from "./table-side";
 
 type Side = "source" | "middle" | "target";
 
 const LABEL: Record<Side, string> = { source: "Source (truth)", middle: "Middle step", target: "Target" };
-const TABLE: Record<Side, string> = { source: "public.orders", middle: "staging.orders", target: "warehouse.orders" };
 
 const list = (value: FormDataEntryValue | null) =>
   String(value ?? "")
@@ -35,26 +34,46 @@ export function NewComparison({
 }) {
   const [custom, setCustom] = useState(false);
   const [threeWay, setThreeWay] = useState(false);
+  const [choices, setChoices] = useState<Partial<Record<Side, Choice>>>({});
+  // null means "not touched yet", so the suggestion from the chosen tables applies.
+  const [pickedKeys, setPickedKeys] = useState<string[] | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const sides: Side[] = threeWay ? ["source", "middle", "target"] : ["source", "target"];
+  const choice = (side: Side): Choice => choices[side] ?? { sourceId: sources[0]?.id ?? "", table: "" };
+
+  const chosen = custom ? [] : sides.map((side) => findTable(sources, choice(side)));
+  const ready = chosen.length > 0 && chosen.every((table) => table !== undefined);
+  const lower = (name: string) => name.toLowerCase();
+  // Columns every side has, matched without regard to case.
+  const shared = ready
+    ? chosen[0]!.columns.filter((column) =>
+        chosen.every((table) => table!.columns.some((other) => lower(other.name) === lower(column.name))),
+      )
+    : [];
+  const keys = pickedKeys ?? (ready ? chosen[0]!.primaryKey.filter((key) => shared.some((c) => c.name === key)) : []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const ref = (side: Side) => {
-      const value = String(data.get(`${side}Ref`) ?? "");
-      return custom ? { query: value } : { table: value };
-    };
+    const ref = (side: Side) =>
+      custom ? { query: String(data.get(`${side}Ref`) ?? "") } : { table: choice(side).table };
+    const changeColumn = String(data.get("changeColumn") ?? "");
+    const compared = shared
+      .map((column) => column.name)
+      .filter((name) => !keys.includes(name) && !skipped.includes(name) && name !== changeColumn);
+    if (!custom && keys.length === 0) return onError("Tick at least one key column");
+    if (!custom && compared.length === 0) return onError("Tick at least one column to compare");
     try {
       await onCreated(
         await api.createComparison({
           name: String(data.get("name")),
-          sourceId: String(data.get("sourceId")),
-          targetId: String(data.get("targetId")),
+          sourceId: choice("source").sourceId,
+          targetId: choice("target").sourceId,
           sourceRef: ref("source"),
           targetRef: ref("target"),
-          ...(threeWay ? { middleId: String(data.get("middleId")), middleRef: ref("middle") } : {}),
-          keys: list(data.get("keys")),
-          fields: list(data.get("fields")),
+          ...(threeWay ? { middleId: choice("middle").sourceId, middleRef: ref("middle") } : {}),
+          keys: custom ? list(data.get("keys")) : keys,
+          fields: custom ? list(data.get("fields")) : compared,
           ...readSchedule(data),
         }),
       );
@@ -94,45 +113,106 @@ export function NewComparison({
             </div>
             <div className={`grid gap-5 ${threeWay ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
               {sides.map((side) => (
-                <div key={side} className="space-y-2">
-                  <Label htmlFor={`${side}Id`}>{LABEL[side]}</Label>
-                  <select id={`${side}Id`} name={`${side}Id`} className={SELECT_CLASS}>
-                    {sources.map((source) => (
-                      <option key={source.id} value={source.id}>
-                        {source.name} ({source.type})
-                      </option>
-                    ))}
-                  </select>
-                  {custom ? (
-                    <Textarea
-                      key="query"
-                      name={`${side}Ref`}
-                      aria-label={`${side} SQL`}
-                      required
-                      rows={5}
-                      className="app-mono"
-                      placeholder={`SELECT order_id AS id, amount AS total FROM ${TABLE[side]}`}
-                    />
-                  ) : (
-                    <Input
-                      key="table"
-                      name={`${side}Ref`}
-                      aria-label={`${side} table`}
-                      required
-                      placeholder={TABLE[side]}
-                    />
-                  )}
-                </div>
+                <TableSide
+                  key={side}
+                  side={side}
+                  label={LABEL[side]}
+                  sources={sources}
+                  value={choice(side)}
+                  custom={custom}
+                  onChange={(value) => {
+                    setChoices((current) => ({ ...current, [side]: value }));
+                    setPickedKeys(null);
+                    setSkipped([]);
+                  }}
+                />
               ))}
             </div>
             <div className="grid gap-5 md:grid-cols-2">
+              {custom ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="keys">Key columns</Label>
+                    <Input id="keys" name="keys" required placeholder="id" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="fields">Columns to compare</Label>
+                    <Input id="fields" name="fields" placeholder="Blank means every shared column" />
+                  </div>
+                </>
+              ) : (
+                ready && (
+                  <>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-medium">Key columns (what identifies a row)</legend>
+                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                        {shared.map((column) => (
+                          <label key={column.name} className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={keys.includes(column.name)}
+                              onChange={(e) =>
+                                setPickedKeys(
+                                  e.target.checked ? [...keys, column.name] : keys.filter((k) => k !== column.name),
+                                )
+                              }
+                            />
+                            {column.name}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-medium">Columns to compare</legend>
+                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                        {shared
+                          .filter((column) => !keys.includes(column.name))
+                          .map((column) => (
+                            <label key={column.name} className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={!skipped.includes(column.name)}
+                                onChange={(e) =>
+                                  setSkipped((current) =>
+                                    e.target.checked
+                                      ? current.filter((name) => name !== column.name)
+                                      : [...current, column.name],
+                                  )
+                                }
+                              />
+                              {column.name}
+                            </label>
+                          ))}
+                      </div>
+                    </fieldset>
+                  </>
+                )
+              )}
               <div className="space-y-2">
-                <Label htmlFor="keys">Key columns</Label>
-                <Input id="keys" name="keys" required placeholder="id" />
+                <Label htmlFor="changeColumn">"Last updated" column</Label>
+                {custom ? (
+                  <Input id="changeColumn" name="changeColumn" placeholder="updated_at" />
+                ) : (
+                  <select id="changeColumn" name="changeColumn" className={SELECT_CLASS}>
+                    <option value="">None</option>
+                    {shared
+                      .filter((column) => column.time)
+                      .map((column) => (
+                        <option key={column.name} value={column.name}>
+                          {column.name}
+                        </option>
+                      ))}
+                  </select>
+                )}
+                <p className="text-xs text-mute">
+                  Runs then read only what changed. Without it, every run reads every row. In BigQuery, partition
+                  tables by this column to pay less.
+                </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="fields">Columns to compare</Label>
-                <Input id="fields" name="fields" placeholder="Blank means every shared column" />
+                <Label htmlFor="fullEveryHours">Full check every (hours)</Label>
+                <Input id="fullEveryHours" name="fullEveryHours" type="number" min={1} defaultValue={24} />
+                <p className="text-xs text-mute">Catches deleted rows and edits that did not set that column.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="intervalMinutes">Runs</Label>

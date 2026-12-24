@@ -54,8 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (loading || !user || !setup) return;
-    const exempt = ["/setup", "/device", "/welcome", "/connections", "/compare"].some((path) => pathname.startsWith(path));
-    if (!setup.completed && !exempt) {
+    // Only the older masking screens under /projects need the setup wizard.
+    if (!setup.completed && pathname.startsWith("/projects")) {
       router.replace("/setup");
     }
   }, [loading, user, setup, pathname, router]);

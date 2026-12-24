@@ -35,12 +35,12 @@ export default function ComparePage() {
     return () => clearInterval(timer);
   }, [reload]);
 
-  async function execute(comparison: Comparison) {
+  async function execute(comparison: Comparison, full = false) {
     setBusy(comparison.id);
     setError(null);
     setRun(null);
     try {
-      setRun({ comparison, result: await api.runComparison(comparison.id) });
+      setRun({ comparison, result: await api.runComparison(comparison.id, full) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Comparison failed");
     } finally {
@@ -104,6 +104,16 @@ export default function ComparePage() {
                 >
                   History
                 </Button>
+                {comparison.changeColumn && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy !== null}
+                    onClick={() => void execute(comparison, true)}
+                  >
+                    Full check
+                  </Button>
+                )}
                 <Button size="sm" disabled={busy !== null} onClick={() => void execute(comparison)}>
                   {busy === comparison.id ? "Comparing…" : "Run"}
                 </Button>

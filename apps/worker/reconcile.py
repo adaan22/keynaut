@@ -4,9 +4,13 @@ Reads one JSON request on stdin and writes one JSON response on stdout.
 Credentials arrive on stdin so they never appear in the process list.
 
   {"action": "test",    "source": {...connection}}
+  {"action": "tables",  "source": {...}}                        # what can be picked
+  {"action": "columns", "source": {...}, "tables": ["schema.table"]}
   {"action": "compare", "source": {...}, "target": {...}, "sourceRef": {...},
    "targetRef": {...}, "keys": [...], "fields": [...], "maxRows": 1000000,
-   "middle": {...}, "middleRef": {...}}      # middle is optional
+   "middle": {...}, "middleRef": {...},      # middle is optional
+   "changeColumn": "updated_at", "since": "<ISO time>", "recheck": [{key}],   # changes only
+   "maxBytesBilled": 1000000000}             # BigQuery: refuse any single query above this
 
 With a middle, the data is checked as source -> middle -> target, and each mismatch
 carries the hop (1 or 2) where it first appears.
@@ -21,6 +25,8 @@ import os
 import sys
 import tempfile
 from urllib.parse import quote_plus
+
+import incremental
 
 MAX_DETAILED = 500  # rows returned with values
 MAX_TRACKED = 50_000  # keys returned for history; beyond this nothing is marked resolved
@@ -68,13 +74,50 @@ def secure_url(config, mode, ca_file):
     return {**config, "url": url}
 
 
-def columns_of(client, ref):
+def schema_of(client, ref):
     from data_validation import clients
 
     if "query" in ref:
-        return list(client.sql(ref["query"]).columns)
+        return client.sql(ref["query"]).schema()
     schema, table = ref["table"].split(".", 1)
-    return list(clients.get_ibis_table(client, schema, table).columns)
+    return clients.get_ibis_table(client, schema, table).schema()
+
+
+def narrow(request, sides, configs, refs, schemas, keys):
+    """Swap each side for a query over the changed and suspect rows. None means do a full run."""
+    from data_validation import clients
+
+    since = request["since"]
+    built = {side: incremental.Side(configs[side]["source_type"], refs[side], schemas[side], keys,
+                                    request["changeColumn"]) for side in sides}
+    changed = {}
+    for side in sides:
+        with clients.get_data_client_ctx(configs[side]) as client:
+            sql = built[side].changed_keys_sql(since)
+            frame = client.sql(sql).execute()
+        changed[side] = {tuple(str(value) for value in row) for row in frame.itertuples(index=False, name=None)}
+    recheck = {tuple(item[key] for key in keys) for item in request.get("recheck") or []
+               if all(key in item for key in keys)}
+    candidates = recheck.union(*changed.values())
+    limit = incremental.MAX_KEYS if len(keys) == 1 else incremental.MAX_COMPOSITE_KEYS
+    if len(candidates) > limit:
+        return None
+    queries = {side: {"query": built[side].rows_sql(since, candidates - changed[side])} for side in sides}
+    return queries, [dict(zip(keys, row)) for row in sorted(candidates)]
+
+
+def limit_bigquery(max_bytes):
+    """Make BigQuery reject any query that would bill more than this."""
+    from google.cloud import bigquery
+
+    original = bigquery.Client.query
+
+    def query(self, sql, job_config=None, *args, **kwargs):
+        job_config = job_config or bigquery.QueryJobConfig()
+        job_config.maximum_bytes_billed = max_bytes
+        return original(self, sql, job_config, *args, **kwargs)
+
+    bigquery.Client.query = query
 
 
 def count_rows(client, ref):
@@ -94,6 +137,58 @@ def test(request, workdir):
     return {"ok": True}
 
 
+SYSTEM_SCHEMAS = {"information_schema", "pg_catalog", "pg_toast", "mysql", "performance_schema", "sys"}
+MAX_LISTED = 5_000
+
+
+def tables(request, workdir):
+    from data_validation import clients
+
+    found = []
+    with clients.get_data_client_ctx(connection_config(request["source"], workdir, "source")) as client:
+        # Postgres calls these schemas and keeps "database" for something else; MySQL has only databases.
+        list_schemas = getattr(client, "list_schemas", None)
+        keyword = "schema" if list_schemas else "database"
+        for schema in sorted(list_schemas() if list_schemas else client.list_databases()):
+            if schema.lower() in SYSTEM_SCHEMAS or schema.startswith("pg_"):
+                continue
+            try:
+                names = client.list_tables(**{keyword: schema})
+            except Exception:  # a schema this user may not read
+                continue
+            found += [f"{schema}.{name}" for name in sorted(names)]
+            if len(found) >= MAX_LISTED:
+                break
+    return {"tables": found[:MAX_LISTED]}
+
+
+def columns(request, workdir):
+    from data_validation import clients
+
+    described = []
+    with clients.get_data_client_ctx(connection_config(request["source"], workdir, "source")) as client:
+        for table in request["tables"]:
+            schema = schema_of(client, {"table": table})
+            described.append({
+                "table": table,
+                "columns": [{"name": name, "type": str(kind).lstrip("!"), "time": kind.is_timestamp() or kind.is_date()}
+                            for name, kind in zip(schema.names, schema.types)],
+                "primaryKey": primary_key(client, table),
+            })
+    return {"tables": described}
+
+
+def primary_key(client, table):
+    """Only a suggestion for the form, so databases that cannot say are left blank."""
+    try:
+        from sqlalchemy import inspect
+
+        schema, name = table.split(".", 1)
+        return inspect(client.con).get_pk_constraint(name, schema=schema)["constrained_columns"]
+    except Exception:
+        return []
+
+
 def compare(request, workdir):
     from data_validation import clients
 
@@ -109,27 +204,47 @@ def compare(request, workdir):
     max_rows = int(request.get("maxRows") or 0)
     totals = {}
     available = {}
+    schemas = {}
     for side in sides:
         with clients.get_data_client_ctx(configs[side]) as client:
-            available[side] = [column.lower() for column in columns_of(client, refs[side])]
-            totals[side] = count_rows(client, refs[side])
-        # The tool loads rows into memory, so refuse early rather than run out.
-        if max_rows and totals[side] > max_rows:
-            raise ValueError(f"The {side} has {totals[side]:,} rows; the limit is {max_rows:,}. "
-                             "Narrow it with custom SQL or raise RECONCILE_MAX_ROWS.")
+            schemas[side] = schema_of(client, refs[side])
+            available[side] = [column.lower() for column in schemas[side].names]
 
     for side in sides:
         missing = [name for name in keys + fields if name not in available[side]]
         if missing:
             raise ValueError(f"The {side} has no column named {', '.join(missing)}")
     if not fields:
+        # Each database stamps its own update time, so that column is not compared unless asked for.
+        stamp = (request.get("changeColumn") or "").lower()
         fields = [c for c in available["source"]
-                  if c not in keys and all(c in available[side] for side in sides)]
+                  if c not in keys and c != stamp and all(c in available[side] for side in sides)]
     if not fields:
         raise ValueError("The sides share no columns to compare. Use custom SQL and give columns matching names.")
 
+    checked = None
+    if request.get("changeColumn") and request.get("since"):
+        narrowed = narrow(request, sides, configs, refs, schemas, keys)
+        if narrowed:
+            refs, checked = narrowed
+
+    for side in sides:
+        if checked == []:  # nothing changed and nothing suspect
+            totals[side] = 0
+            continue
+        with clients.get_data_client_ctx(configs[side]) as client:
+            totals[side] = count_rows(client, refs[side])
+        # The tool loads rows into memory, so refuse early rather than run out.
+        if max_rows and totals[side] > max_rows:
+            raise ValueError(f"The {side} has {totals[side]:,} rows to check; the limit is {max_rows:,}. "
+                             "Narrow it with custom SQL or raise RECONCILE_MAX_ROWS.")
+    if checked == []:
+        sides_to_compare = []
+    else:
+        sides_to_compare = list(zip(sides, sides[1:]))
+
     mismatches = {}
-    for hop, (left, right) in enumerate(zip(sides, sides[1:]), start=1):
+    for hop, (left, right) in enumerate(sides_to_compare, start=1):
         for key, item in diff(left, right, refs, keys, fields).items():
             # The first hop where a row differs is where it broke.
             mismatches.setdefault(key, {**item, "hop": hop if request.get("middle") else None})
@@ -141,6 +256,10 @@ def compare(request, workdir):
         "sourceRows": totals["source"],
         "targetRows": totals["target"],
         "comparedFields": fields,
+        "mode": "full" if checked is None else "changes",
+        "rowsRead": sum(totals.values()),
+        # None means every key was checked.
+        "checked": None if checked is None else checked,
         "counts": counts,
         "mismatches": found[:MAX_DETAILED],
         "tracked": [{"key": item["key"], "kind": item["kind"], "hop": item["hop"],
@@ -219,7 +338,9 @@ def main():
         try:
             # The tool prints its own tables; keep stdout for our JSON.
             with contextlib.redirect_stdout(sys.stderr):
-                result = {"test": test, "compare": compare}[request["action"]](request, workdir)
+                if request.get("maxBytesBilled"):
+                    limit_bigquery(int(request["maxBytesBilled"]))
+                result = {"test": test, "tables": tables, "columns": columns, "compare": compare}[request["action"]](request, workdir)
         except Exception as error:  # reported to the caller, not swallowed
             result = {"error": safe_message(error, request)}
     json.dump(result, sys.stdout)

@@ -2,6 +2,32 @@
 
 # Keynaut
 
+Compare the same data across databases: add your connections, choose the tables, and see what is missing or different.
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3000, sign in with any name and email (local only), then:
+
+1. **Connections**: add a database, then tick the tables you care about.
+2. **Compare**: pick a table on each side, the key columns and the columns to compare.
+
+To try it with the sample database, connect with host `host.docker.internal`, port `5433`, user `replica`,
+password `replica`, database `production`, encryption `disable`. Compare `public.invoices` with
+`warehouse.invoices`: one invoice is missing and one differs. Use `host.docker.internal` for a database on your own
+computer too.
+
+Postgres and MySQL/MariaDB have been run. Oracle, SQL Server, BigQuery and Snowflake are untested, and SAP is not
+supported here. Before running this anywhere but your own machine, read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+More detail is in [apps/README.md](apps/README.md).
+
+---
+
+# The SAP, Postgres and BigQuery engine
+
+A separate, earlier engine that runs one pipeline defined in a config file.
+
 Cross-system data reconciliation and state integrity. Keynaut compares the same records across an ERP (SAP), an application database (Postgres) and a warehouse (BigQuery), waits out normal propagation delay, and reports the drift that stays.
 
 It runs as two planes, so raw data can stay inside the customer network:
@@ -19,7 +45,7 @@ customer network                                   control plane
 ## Run the demo
 
 ```bash
-docker compose up --build
+docker compose -f docker-compose.engine.yml up --build
 ```
 
 Open http://localhost:3000. The stack seeds 10,000 orders into three mock systems and runs the worker once:
@@ -43,7 +69,7 @@ The 25 in-flight orders close as `RESOLVED_LATE_ARRIVAL`. The other 35 are confi
 To start over:
 
 ```bash
-docker compose down -v
+docker compose -f docker-compose.engine.yml down -v
 ```
 
 The advance step moves only the worker's clock, so after it, times shown for worker events run 25 minutes ahead.
@@ -84,7 +110,7 @@ A pipeline is one YAML file: [configs/sap_pg_bq_orders.yaml](configs/sap_pg_bq_o
 The sample YAML says `plaintext_keys_only`. **The Docker demo overrides it to `full`** because its data is synthetic. To see the private view, start fresh with:
 
 ```bash
-PRIVACY_MODE=plaintext_keys_only docker compose up --build
+PRIVACY_MODE=plaintext_keys_only docker compose -f docker-compose.engine.yml up --build
 ```
 
 In `hash_only` mode a re-sync request carries the digest, so your webhook needs its own way to map it back.
@@ -124,8 +150,3 @@ scripts/   demo seed, webhook sink, time advance
 founder/   research and planning notes from the earlier Keynaut prototype
 ```
 
-## The other application in this repository
-
-`apps/`, `packages/` and `infra/` hold a second, separate app: the earlier Postgres masking tool, with
-screens for adding database connections and comparing them. It shares no code with the engine above.
-See [apps/README.md](apps/README.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

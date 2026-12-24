@@ -390,7 +390,9 @@ export type ConnectorType = {
   fields: ConnectorField[];
 };
 
-export type DataSource = { id: string; name: string; type: string; createdAt: string };
+export type DataSource = { id: string; name: string; type: string; createdAt: string   /** The tables picked for comparing, with their columns as they were when picked. */
+  tables: SourceTable[];
+};
 
 export type ComparisonDefinition = {
   sourceRef: { table?: string; query?: string };
@@ -407,6 +409,10 @@ export type Schedule = {
   intervalMinutes: number | null;
   /** How long a mismatch must survive before it counts as confirmed. */
   graceMinutes: number;
+  /** A "last updated" column. With one, most runs read only what changed. */
+  changeColumn: string | null;
+  /** How often to compare everything anyway, which also catches deletes. */
+  fullEveryHours: number;
 };
 
 export type Comparison = ComparisonDefinition &
@@ -441,6 +447,8 @@ export type Issue = {
 export type Run = {
   id: string;
   trigger: "manual" | "schedule";
+  mode: "full" | "changes";
+  rowsRead: number | null;
   startedAt: string;
   sourceRows: number | null;
   targetRows: number | null;
@@ -452,6 +460,8 @@ export type ComparisonResult = {
   sourceRows: number;
   targetRows: number;
   comparedFields: string[];
+  mode: "full" | "changes";
+  rowsRead: number;
   counts: Record<MismatchKind, number>;
   mismatches: Array<{
     key: Record<string, string>;
@@ -460,4 +470,11 @@ export type ComparisonResult = {
     fields: Array<{ name: string; source: string | null; target: string | null }>;
   }>;
   truncated: boolean;
+};
+
+export type SourceTable = {
+  /** schema.table */
+  table: string;
+  columns: Array<{ name: string; type: string; time: boolean }>;
+  primaryKey: string[];
 };

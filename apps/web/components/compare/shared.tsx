@@ -33,5 +33,7 @@ export function readSchedule(data: FormData) {
   return {
     intervalMinutes: interval ? Number(interval) : null,
     graceMinutes: Number(data.get("graceMinutes") ?? 0),
+    changeColumn: String(data.get("changeColumn") ?? "").trim() || null,
+    fullEveryHours: Number(data.get("fullEveryHours") || 24),
   };
 }

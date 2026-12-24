@@ -18,6 +18,22 @@ const STATUS: Record<IssueStatus, string> = {
 
 const when = (value: string) => new Date(value).toLocaleString();
 
+/** Projected from recent runs, so the cost of a schedule is visible. */
+function readingEstimate(comparison: Comparison, runs: Run[]): string {
+  const rows = (mode: Run["mode"]) => runs.find((run) => run.mode === mode && run.rowsRead !== null)?.rowsRead;
+  const full = rows("full");
+  if (full === undefined || full === null) return "Run once to estimate how much this schedule reads.";
+  if (!comparison.intervalMinutes) return `A full check reads ${full.toLocaleString()} rows.`;
+  const perDay = 1440 / comparison.intervalMinutes;
+  const changes = comparison.changeColumn ? rows("changes") : full;
+  if (changes === undefined || changes === null) {
+    return `A full check reads ${full.toLocaleString()} rows. Changes-only runs have not happened yet.`;
+  }
+  const fulls = comparison.changeColumn ? Math.min(perDay, 24 / comparison.fullEveryHours) : 0;
+  const total = Math.round(fulls * full + (perDay - fulls) * changes);
+  return `At this schedule, about ${total.toLocaleString()} rows are read per day.`;
+}
+
 export function History({
   comparison,
   version,
@@ -85,6 +101,26 @@ export function History({
             className="w-32 bg-white"
           />
         </div>
+        <div className="space-y-1">
+          <Label htmlFor={`change-${comparison.id}`}>"Last updated" column</Label>
+          <Input
+            id={`change-${comparison.id}`}
+            name="changeColumn"
+            defaultValue={comparison.changeColumn ?? ""}
+            className="w-44 bg-white"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`full-${comparison.id}`}>Full check (hours)</Label>
+          <Input
+            id={`full-${comparison.id}`}
+            name="fullEveryHours"
+            type="number"
+            min={1}
+            defaultValue={comparison.fullEveryHours}
+            className="w-32 bg-white"
+          />
+        </div>
         <Button type="submit" size="sm" variant="outline">
           Save schedule
         </Button>
@@ -95,6 +131,7 @@ export function History({
           Delete comparison
         </Button>
       </form>
+      {data && <p className="text-sm">{readingEstimate(comparison, data.runs)}</p>}
       {message && <p role="status" className="text-sm font-semibold">{message}</p>}
 
       {data && data.issues.length > 0 ? (
@@ -145,7 +182,7 @@ export function History({
               {when(run.startedAt)} · {run.trigger} ·{" "}
               {run.error
                 ? `failed: ${run.error}`
-                : `${run.sourceRows?.toLocaleString()} → ${run.targetRows?.toLocaleString()} rows, ${Object.values(run.counts ?? {}).reduce((a, b) => a + b, 0)} mismatched`}
+                : `${run.mode === "full" ? "full" : "changes only"}, ${run.rowsRead?.toLocaleString() ?? "?"} rows read, ${Object.values(run.counts ?? {}).reduce((a, b) => a + b, 0)} mismatched`}
             </li>
           ))}
         </ul>

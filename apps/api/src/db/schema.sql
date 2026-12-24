@@ -256,3 +256,10 @@ CREATE TABLE IF NOT EXISTS comparison_issues (
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (comparison_id, row_key)
 );
+
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS change_column TEXT;
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS full_every_hours INTEGER NOT NULL DEFAULT 24;
+ALTER TABLE comparison_runs ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'full';
+ALTER TABLE comparison_runs ADD COLUMN IF NOT EXISTS rows_read BIGINT;
+
+ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS selected_tables JSONB NOT NULL DEFAULT '[]';
