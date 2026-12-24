@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DbLogo } from "@/components/ui/db-logo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -76,7 +77,10 @@ export default function ConnectionsPage() {
         <ul className="mb-8 divide-y border-y bg-white">
           {sources.map((source) => (
             <li key={source.id} className="flex items-center justify-between gap-4 px-4 py-3">
-              <span className="font-semibold">{source.name}</span>
+              <span className="flex items-center font-semibold">
+                <DbLogo type={source.type} />
+                {source.name}
+              </span>
               <span className="app-mono ml-auto text-xs text-mute">{source.type}</span>
               <Button variant="outline" size="sm" onClick={() => void remove(source)}>
                 Delete
@@ -104,6 +108,7 @@ export default function ConnectionsPage() {
                   setError(null);
                 }}
               >
+                <DbLogo type={item.type} />
                 {item.label}
                 {!item.tested && <span className="ml-2 text-xs opacity-70">untested</span>}
               </Button>
