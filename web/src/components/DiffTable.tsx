@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import type { Mismatch, Page } from "../api";
 import { SOURCES, time } from "../format";
+import Value, { SeverityBadge } from "./Value";
 
 export interface Filters {
   status: string;
@@ -18,14 +19,14 @@ const TAGS = [
 
 function Values({ item, source }: { item: Mismatch; source: (typeof SOURCES)[number] }) {
   const snapshot = item[source.snapshot];
-  if (!snapshot) return <span className="rounded bg-coral/15 px-1.5 py-0.5 text-coral">missing</span>;
+  if (!snapshot) return <Value value={undefined} />;
   const fields = item.divergent_fields.length ? item.divergent_fields : ["net_amount", "status"];
   return (
     <>
       {fields.map((field) => (
-        <div key={field} className={item.divergent_fields.includes(field) ? "text-hl" : ""}>
+        <div key={field} className="py-0.5">
           <span className="text-mute">{field} </span>
-          {snapshot[field] ?? "null"}
+          <Value value={snapshot[field] ?? null} differs={item.divergent_fields.includes(field)} />
         </div>
       ))}
     </>
@@ -48,8 +49,8 @@ export default function DiffTable({ data, filters, onFilters, onSelect }: {
   );
 
   return (
-    <div className="card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
+    <div>
+      <div className="flex flex-wrap items-center gap-3 pb-4">
         <label className="field flex items-center gap-2">
           <Search size={13} className="text-mute" />
           <input className="bg-transparent outline-none" placeholder="Search key" value={filters.search}
@@ -58,44 +59,47 @@ export default function DiffTable({ data, filters, onFilters, onSelect }: {
         {select("Status", "status", STATUSES)}
         {select("Root cause", "tag", TAGS)}
         {select("Severity", "severity", ["CRITICAL", "HIGH", "MEDIUM"])}
-        <span className="ml-auto text-xs text-mute">{data?.total ?? 0} records</span>
+        <span className="ml-auto font-mono text-xs text-mute">{data?.total ?? 0} records</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="sheet overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="text-mute">
+          <thead className="border-b-2 border-ink">
             <tr>
               {["Key", "Root cause", ...SOURCES.map((s) => s.label), "First seen"].map((heading) => (
-                <th key={heading} className="px-3 py-2 font-medium">{heading}</th>
+                <th key={heading} className="h-10 px-3 font-semibold text-mute">{heading}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {data?.items.map((item) => (
-              <tr key={item.id} onClick={() => onSelect(item.id)} className="cursor-pointer border-t border-line align-top hover:bg-line/50">
-                <td className="px-3 py-2.5">
-                  <button className="font-mono font-semibold" title={item.primary_key}>
+              <tr key={item.id} onClick={() => onSelect(item.id)} className="cursor-pointer border-b border-rule align-top last:border-0 hover:bg-brand-soft/20">
+                <td className="px-3 py-3">
+                  <button className="cursor-pointer font-mono font-semibold" title={item.primary_key}>
                     {item.primary_key.length > 16 ? `${item.primary_key.slice(0, 12)}…` : item.primary_key}
                   </button>
                   {item.acknowledged_by && <div className="text-mute">ack: {item.acknowledged_by}</div>}
-                  {item.replay_triggered_at && <div className="text-ok">re-sync requested</div>}
+                  {item.replay_triggered_at && <div className="mt-1"><span className="hl">re-sync requested</span></div>}
                 </td>
-                <td className="px-3 py-2.5">
-                  <div className={`font-semibold ${item.severity === "CRITICAL" ? "text-coral" : ""}`}>{item.root_cause_tag}</div>
-                  <div className="text-mute">{item.severity} · {item.status}</div>
+                <td className="px-3 py-3">
+                  <div className="font-mono font-semibold">{item.root_cause_tag}</div>
+                  <div className="mt-1.5 flex items-center gap-2 text-mute">
+                    <SeverityBadge severity={item.severity} />
+                    {item.status === "CONFIRMED_MISMATCH" ? "confirmed" : "resolved"}
+                  </div>
                 </td>
                 {SOURCES.map((source) => (
-                  <td key={source.key} className="px-3 py-2.5 font-mono"><Values item={item} source={source} /></td>
+                  <td key={source.key} className="px-3 py-3 font-mono"><Values item={item} source={source} /></td>
                 ))}
-                <td className="px-3 py-2.5 whitespace-nowrap text-mute">{time(item.first_seen_at)}</td>
+                <td className="px-3 py-3 font-mono whitespace-nowrap text-mute">{time(item.first_seen_at)}</td>
               </tr>
             ))}
             {data && data.items.length === 0 && (
-              <tr><td colSpan={6} className="border-t border-line px-3 py-10 text-center text-mute">Nothing matches these filters.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-10 text-center text-mute">Nothing matches these filters.</td></tr>
             )}
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-end gap-2 border-t border-line p-2 text-xs text-mute">
+      <div className="flex items-center justify-end gap-2 pt-4 font-mono text-xs text-mute">
         Page {filters.page} of {pages}
         <button className="btn" aria-label="Previous page" disabled={filters.page <= 1} onClick={() => onFilters({ ...filters, page: filters.page - 1 })}><ChevronLeft size={13} /></button>
         <button className="btn" aria-label="Next page" disabled={filters.page >= pages} onClick={() => onFilters({ ...filters, page: filters.page + 1 })}><ChevronRight size={13} /></button>

@@ -1,4 +1,5 @@
-import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/geist";
 import "@fontsource-variable/spline-sans-mono";
 import "@xyflow/react/dist/style.css";
 import "./index.css";

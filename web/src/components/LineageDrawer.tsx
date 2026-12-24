@@ -2,6 +2,7 @@ import { Check, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, type Mismatch, type Source } from "../api";
 import { SOURCES, time } from "../format";
+import Value from "./Value";
 
 export default function LineageDrawer({ id, version, onClose, onChanged }: {
   id: string;
@@ -44,32 +45,32 @@ export default function LineageDrawer({ id, version, onClose, onChanged }: {
     : [];
 
   return (
-    <div className="fixed inset-0 z-20 flex justify-end bg-black/60" onClick={onClose}>
-      <aside role="dialog" aria-label="Record lineage" className="h-full w-full max-w-2xl overflow-y-auto border-l border-line bg-card p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
+    <div className="fixed inset-0 z-20 flex justify-end bg-ink/50" onClick={onClose}>
+      <aside role="dialog" aria-label="Record lineage" className="h-full w-full max-w-2xl overflow-y-auto border-l-2 border-ink bg-paper p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 border-b-2 border-ink pb-4">
           <div>
-            <h2 className="font-mono text-lg font-semibold break-all">{item?.primary_key ?? "Loading…"}</h2>
-            {item && <p className="text-xs text-mute">{item.root_cause_tag} · {item.severity} · {item.status} · {item.strike_count} checks</p>}
+            <h2 className="title text-4xl leading-none break-all">{item?.primary_key ?? "Loading…"}</h2>
+            {item && <p className="mt-3 font-mono text-xs text-mute">{item.root_cause_tag} · {item.severity} · {item.status} · {item.strike_count} checks</p>}
           </div>
           <button className="btn" aria-label="Close" onClick={onClose}><X size={14} /></button>
         </div>
 
         {item && (
           <>
-            <table className="mt-4 w-full text-left font-mono text-xs">
-              <thead className="text-mute">
-                <tr><th className="py-1.5">field</th>{SOURCES.map((s) => <th key={s.key}>{s.label}</th>)}</tr>
+            <table className="sheet mt-5 w-full text-left font-mono text-xs">
+              <thead className="border-b-2 border-ink text-mute">
+                <tr><th className="px-3 py-2">field</th>{SOURCES.map((s) => <th key={s.key} className="px-2">{s.label}</th>)}</tr>
               </thead>
               <tbody>
                 {fields.map((field) => (
-                  <tr key={field} className="border-t border-line">
-                    <td className="py-1.5 pr-2 text-mute">{field}</td>
+                  <tr key={field} className="border-b border-rule last:border-0">
+                    <td className="px-3 py-2.5 text-mute">{field}</td>
                     {SOURCES.map((s) => {
                       const snapshot = item[s.snapshot];
-                      const value = snapshot ? snapshot[field] : "missing";
+                      const value = !snapshot ? undefined : snapshot[field] ?? null;
                       return (
-                        <td key={s.key} className={`pr-2 break-all ${!snapshot ? "text-coral" : item.divergent_fields.includes(field) ? "text-hl" : ""}`}>
-                          {field === "updated_at" && snapshot && value ? time(value) : value ?? "null"}
+                        <td key={s.key} className="px-2 break-all">
+                          <Value value={field === "updated_at" && value ? time(value) : value} differs={item.divergent_fields.includes(field)} />
                         </td>
                       );
                     })}
@@ -78,8 +79,8 @@ export default function LineageDrawer({ id, version, onClose, onChanged }: {
               </tbody>
             </table>
 
-            <h3 className="mt-6 text-xs font-semibold text-mute">History of this key</h3>
-            <ol className="mt-2 space-y-2 border-l border-line pl-4 text-xs">
+            <h3 className="title mt-8 text-2xl">History of this key</h3>
+            <ol className="mt-2 space-y-2 border-l-2 border-ink pl-4 text-xs">
               {item.history?.map((event, i) => (
                 <li key={i}>
                   <span className="font-semibold">{event.action}</span> by {event.actor}
@@ -88,7 +89,7 @@ export default function LineageDrawer({ id, version, onClose, onChanged }: {
               ))}
             </ol>
 
-            <div className="mt-6 space-y-3 border-t border-line pt-4">
+            <div className="mt-6 space-y-3 border-t-2 border-ink pt-5">
               <div className="flex flex-wrap gap-2">
                 <input className="field" placeholder="Your name" aria-label="Your name" value={actor} onChange={(e) => setActor(e.target.value)} />
                 <button className="btn" disabled={busy || !actor.trim()} onClick={() => act(() => api.acknowledge(item.id, actor.trim()))}>
@@ -99,7 +100,7 @@ export default function LineageDrawer({ id, version, onClose, onChanged }: {
                 </button>
               </div>
               {confirming && (
-                <div className="rounded-md border border-coral/50 p-3 text-xs">
+                <div className="sheet p-4 text-xs">
                   <p>Send a re-sync request for <span className="font-mono break-all">{item.primary_key}</span> to your webhook. Keynaut does not write to your databases.</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <label className="text-mute">Source of truth</label>
@@ -114,7 +115,7 @@ export default function LineageDrawer({ id, version, onClose, onChanged }: {
             </div>
           </>
         )}
-        {error && <p role="alert" className="mt-3 text-xs text-coral">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-xs font-semibold text-crimson">{error}</p>}
       </aside>
     </div>
   );

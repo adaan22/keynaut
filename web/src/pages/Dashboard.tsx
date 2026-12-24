@@ -1,10 +1,10 @@
-import { FileCode, Lock } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, type Overview, type Page } from "../api";
 import DiffTable, { type Filters } from "../components/DiffTable";
 import KpiStrip from "../components/KpiStrip";
 import LineageDrawer from "../components/LineageDrawer";
 import RulesModal from "../components/RulesModal";
+import Sidebar from "../components/Sidebar";
 import TopologyGraph from "../components/TopologyGraph";
 import { time } from "../format";
 
@@ -58,44 +58,54 @@ export default function Dashboard() {
   const breaches = overview ? Object.entries(overview.watermarks).filter(([, w]) => w.breach).map(([name]) => name) : [];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
-      <header className="flex flex-wrap items-center gap-3">
-        <img src="/keynaut-mark-light.png" alt="" className="h-8 w-8 object-contain" />
-        <div>
-          <h1 className="text-lg font-bold">Keynaut</h1>
-          <p className="text-xs text-mute">{overview ? `${overview.pipeline.name} · last run ${time(overview.run.completed_at)}` : "Cross-system reconciliation"}</p>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {overview && (
-            <span className="btn pointer-events-none" title="What the worker is allowed to send here">
-              <Lock size={13} /> {overview.pipeline.privacy_mode}
-            </span>
-          )}
-          {pipelines.length > 1 && (
-            <select aria-label="Pipeline" className="field" value={pipelineId} onChange={(e) => setPipelineId(e.target.value)}>
-              {pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          )}
-          <button className="btn" disabled={!pipelineId} onClick={() => setShowRules(true)}><FileCode size={13} /> Rules</button>
-        </div>
-      </header>
+    <div className="min-h-screen">
+      <Sidebar overview={overview} onRules={() => setShowRules(true)} />
 
-      {error && <div role="alert" className="card border-coral p-3 text-coral">{error}</div>}
-      {breaches.length > 0 && (
-        <div role="alert" className="card border-coral p-3 text-coral">
-          PIPELINE_LAG_BREACH: {breaches.join(", ")} stalled. New row-level alerts after its watermark are paused.
-        </div>
-      )}
+      <div className="lg:pl-[clamp(19rem,21vw,30rem)]">
+        <main className="mx-auto w-full max-w-[110rem] space-y-10 px-6 py-10 lg:px-12 lg:py-14">
+          <header id="overview" className="border-b-2 border-ink pb-6">
+            <p className="mb-3 font-mono text-xs text-mute">
+              {overview ? `Last run ${time(overview.run.completed_at)}` : "Cross-system reconciliation"}
+            </p>
+            <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+              <div>
+                <h1 className="title text-5xl leading-[0.95] md:text-6xl">Reconciliation</h1>
+                <p className="mt-4 max-w-2xl text-sm leading-relaxed text-body">
+                  SAP, Postgres and BigQuery, compared record by record. Drift is confirmed only after its grace period.
+                </p>
+              </div>
+              {pipelines.length > 1 && (
+                <select aria-label="Pipeline" className="field" value={pipelineId} onChange={(e) => setPipelineId(e.target.value)}>
+                  {pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              )}
+            </div>
+          </header>
 
-      {overview ? (
-        <>
-          <KpiStrip overview={overview} />
-          <TopologyGraph overview={overview} />
-          <DiffTable data={page} filters={filters} onFilters={setFilters} onSelect={setSelected} />
-        </>
-      ) : (
-        !error && <div className="card p-10 text-center text-mute">Waiting for the first worker run…</div>
-      )}
+          {error && <div role="alert" className="sheet border-t-coral p-4 font-semibold text-crimson">{error}</div>}
+          {breaches.length > 0 && (
+            <div role="alert" className="hl block px-4 py-2.5 font-semibold">
+              PIPELINE_LAG_BREACH: {breaches.join(", ")} stalled. New row-level alerts after its watermark are paused.
+            </div>
+          )}
+
+          {overview ? (
+            <>
+              <KpiStrip overview={overview} />
+              <section id="flow" aria-labelledby="flow-title">
+                <h2 id="flow-title" className="title mb-4 border-b-2 border-ink pb-3 text-4xl leading-none">Pipeline flow</h2>
+                <TopologyGraph overview={overview} />
+              </section>
+              <section id="mismatches" aria-labelledby="mismatches-title">
+                <h2 id="mismatches-title" className="title mb-4 border-b-2 border-ink pb-3 text-4xl leading-none">Mismatches</h2>
+                <DiffTable data={page} filters={filters} onFilters={setFilters} onSelect={setSelected} />
+              </section>
+            </>
+          ) : (
+            !error && <div className="border-2 border-dashed border-ink p-10 text-center text-body">Waiting for the first worker run…</div>
+          )}
+        </main>
+      </div>
 
       {selected && <LineageDrawer id={selected} version={version} onClose={() => setSelected(null)} onChanged={refresh} />}
       {showRules && <RulesModal pipelineId={pipelineId} onClose={() => setShowRules(false)} />}

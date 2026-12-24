@@ -8,13 +8,13 @@ type SourceData = { label: string; lag: number | null; breach: boolean; icon: ty
 function SourceNode({ data }: NodeProps<Node<SourceData>>) {
   const Icon = data.icon;
   return (
-    <div className={`w-44 rounded-lg border bg-card p-3 ${data.breach ? "border-coral" : "border-line"}`}>
+    <div className={`w-44 border border-t-2 bg-white p-3 text-ink ${data.breach ? "border-coral" : "border-rule border-t-ink"}`}>
       <Handle type="target" position={Position.Left} id="left" />
       <Handle type="target" position={Position.Bottom} id="under" />
-      <div className="flex items-center gap-2 font-semibold">
+      <div className="flex items-center gap-2 title text-lg">
         <Icon size={16} /> {data.label}
       </div>
-      <div className={`mt-1 font-mono text-xs ${data.breach ? "text-coral" : "text-mute"}`}>
+      <div className={`mt-1 font-mono text-xs ${data.breach ? "text-crimson" : "text-mute"}`}>
         lag {duration(data.lag)}
       </div>
       <Handle type="source" position={Position.Right} id="right" />
@@ -41,7 +41,7 @@ export default function TopologyGraph({ overview }: { overview: Overview }) {
   }));
   const edges: Edge[] = LINKS.map((link) => {
     const rate = overview.edge_match_rates[link.id];
-    const color = rate == null ? "#8a95a8" : rate === 100 ? "#3ecf8e" : "#e0525d";
+    const color = rate == null ? "#a9b1c0" : rate === 100 ? "#2f3845" : "#e0525d";
     return {
       ...link,
       type: "smoothstep",
@@ -49,12 +49,12 @@ export default function TopologyGraph({ overview }: { overview: Overview }) {
       animated: rate !== 100,
       label: percent(rate),
       style: { stroke: color, strokeWidth: 2 },
-      labelStyle: { fill: color, fontFamily: "var(--font-mono)", fontWeight: 600 },
-      labelBgStyle: { fill: "#131a26" },
+      labelStyle: { fill: rate === 100 ? "#2f3845" : "#a32e37", fontFamily: "var(--font-mono)", fontWeight: 600 },
+      labelBgStyle: { fill: "#ffffff" },
     };
   });
   return (
-    <div className="card h-64">
+    <div className="sheet h-56">
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -66,7 +66,7 @@ export default function TopologyGraph({ overview }: { overview: Overview }) {
         zoomOnScroll={false}
         preventScrolling={false}
       >
-        <Background color="#232d3f" bgColor="transparent" />
+        <Background color="#c9d0dc" bgColor="transparent" />
       </ReactFlow>
     </div>
   );

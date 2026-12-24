@@ -13,10 +13,10 @@ export default function RulesModal({ pipelineId, onClose }: { pipelineId: string
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/60 p-6" onClick={onClose}>
-      <div role="dialog" aria-label="Pipeline rules" className="card flex max-h-full w-full max-w-3xl flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-line p-3">
-          <h2 className="font-semibold">Pipeline rules (YAML, read-only)</h2>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/50 p-6" onClick={onClose}>
+      <div role="dialog" aria-label="Pipeline rules" className="sheet flex max-h-full w-full max-w-3xl flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b-2 border-ink p-4">
+          <h2 className="title text-2xl">Pipeline rules (YAML, read-only)</h2>
           <button className="btn" aria-label="Close" onClick={onClose}><X size={14} /></button>
         </div>
         <pre className="overflow-auto p-4 font-mono text-xs leading-relaxed">{yaml}</pre>
