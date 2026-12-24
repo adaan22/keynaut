@@ -3,7 +3,7 @@
 ## Run it
 
 ```bash
-docker compose up --build
+docker compose -f infra/docker/docker-compose.yml up --build
 ```
 
 That is the **local** setup: development sign-in, sample keys, plain HTTP. Do not expose it.

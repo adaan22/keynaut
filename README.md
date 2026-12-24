@@ -1,143 +1,131 @@
-# SuperBase for Data Access
+<p><img src="web/public/keynaut-mark-light.png" alt="" width="56" /></p>
 
-Self-hosted control plane for a **single Postgres read replica**. SuperBase classifies sensitive columns, **masks them by default**, issues time-limited unmask grants (24 hours max), and exports an audit-ready evidence pack.
+# Keynaut
 
-This is not a hosted multi-tenant SaaS. It is not a warehouse connector. Postgres only. One replica per project.
+Cross-system data reconciliation and state integrity. Keynaut compares the same records across an ERP (SAP), an application database (Postgres) and a warehouse (BigQuery), waits out normal propagation delay, and reports the drift that stays.
 
-## What's in this monorepo
+It runs as two planes, so raw data can stay inside the customer network:
 
 ```
-superbase/
-├── apps/api          Fastify + TypeScript API
-├── apps/web          Next.js + Tailwind dashboard
-├── apps/cli          Commander CLI
-├── packages/shared   Shared types
-├── packages/config   Shared tsconfig
-├── infra/docker      Dockerfiles + compose
-└── docs              Architecture, API, development
+customer network                                   control plane
+┌──────────────────────────────┐   HTTPS, out only   ┌───────────────────────┐
+│ worker (Python + DuckDB)     │ ──────────────────> │ api (FastAPI)         │
+│  read-only SAP / PG / BQ     │  counts, watermarks │  Postgres metadata    │
+│  quarantine state (SQLite)   │  confirmed diffs    │  alerts, replay       │
+│  /metrics :9090              │                     │ web (React)           │
+└──────────────────────────────┘                     └───────────────────────┘
 ```
 
-The previous Flowilis app remains at the git repository root and is not imported here. See `docs/REPO_ANALYSIS.md`.
-
-## Run locally (Docker)
+## Run the demo
 
 ```bash
-cd keynaut
 docker compose up --build
 ```
 
-Then open http://localhost:3000
+Open http://localhost:3000. The stack seeds 10,000 orders into three mock systems and runs the worker once:
 
-Sign in with **local development SSO** (name + work email). That creates a real user record. Audit events use that name and email.
+| Orders | Seeded case | At t=0 |
+| --- | --- | --- |
+| 9,940 | identical everywhere | matched |
+| 25 | changed in Postgres 3 minutes ago | held, no alert |
+| 15 | missing from BigQuery | quarantined |
+| 10 | cancelled in SAP, completed in Postgres | **confirmed, CRITICAL** |
+| 10 | amount differs in BigQuery | quarantined |
 
-A sample Postgres replica is published on port `5433` (`replica` / `replica`, database `production`, tables `customers` + `invoices`). The first-run wizard walks you through connecting it, scanning, and choosing approvers.
-
-Set `SEED_DEMO=true` if you want a pre-connected **Acme Ledger** project instead of the empty-state wizard.
-
-### Configure company SSO
-
-Leave `SSO_DEV_ENABLED=true` only on laptops. For a design-partner install, set at least one real provider and turn local SSO off.
-
-**Google Workspace**
-
-1. Create an OAuth client (Web) in Google Cloud.
-2. Authorized redirect URI: `http://localhost:3001/api/auth/sso/google/callback` (or your `PUBLIC_API_URL`).
-3. Set `SSO_GOOGLE_CLIENT_ID` and `SSO_GOOGLE_CLIENT_SECRET`. Optional: `SSO_GOOGLE_HOSTED_DOMAIN`.
-
-**Okta**
-
-1. Create an OIDC web app.
-2. Redirect URI: `{PUBLIC_API_URL}/api/auth/sso/okta/callback`
-3. Set `SSO_OKTA_ISSUER` (authorization-server issuer URL), `SSO_OKTA_CLIENT_ID`, `SSO_OKTA_CLIENT_SECRET`.
-
-**Microsoft Entra ID**
-
-1. Register a web app in Entra ID.
-2. Redirect URI: `{PUBLIC_API_URL}/api/auth/sso/azure/callback`
-3. Set `SSO_AZURE_TENANT_ID`, `SSO_AZURE_CLIENT_ID`, `SSO_AZURE_CLIENT_SECRET`.
-
-The login page only shows providers that have credentials.
-
-### Connect a Postgres read replica
-
-Use a **read-only** role on a replica. SuperBase only runs `SELECT`.
-
-```sql
-CREATE ROLE superbase_reader LOGIN PASSWORD '…';
-GRANT CONNECT ON DATABASE production TO superbase_reader;
-GRANT USAGE ON SCHEMA public TO superbase_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO superbase_reader;
-```
-
-1. Complete the setup wizard (or **New project**).
-2. Enter host, port, user, password, and database. Use **Test connection**.
-3. From Docker, the API reaches host-published ports via `host.docker.internal`.
-4. **Scan schema** queues a background job (`pending` → `running` → `completed` or `failed`, with retries).
-
-Classifications: email, name, phone, address, date of birth, account number, Canadian SIN. Each column has a mask rule (`partial`, `hash`, `token`, or a specific style).
-
-### Request and approve unmask
-
-1. Open a table's masked view.
-2. **Request unmask** — columns, duration (maximum **24 hours**), and a reason such as `INC-1234`.
-3. An approver (configured in setup) opens **Approvals** or runs `superbase approve-request --id <id>`.
-4. When the grant expires, a background job marks it `expired`, revokes it, and writes `unmask.revoke`.
-
-### Export evidence
-
-On **Audit**, filter by user, table, and date, then export **JSON**, **CSV**, or **PDF**. The pack includes data inventory, access log, policy summary, and approval history.
-
-## CLI
+Then simulate 25 minutes passing, with the in-flight changes arriving downstream:
 
 ```bash
-npx tsx apps/cli/src/index.ts login
-# or, for local development without a browser:
-npx tsx apps/cli/src/index.ts login --dev --email ada@acme.com --name "Ada Lovelace"
-npx tsx apps/cli/src/index.ts connect postgres --url postgres://replica:replica@localhost:5433/production
-npx tsx apps/cli/src/index.ts status
-npx tsx apps/cli/src/index.ts scan
-npx tsx apps/cli/src/index.ts list-tables
-npx tsx apps/cli/src/index.ts request-access --table customers --columns email --duration 2h --reason "INC-1234"
-npx tsx apps/cli/src/index.ts list-requests
-npx tsx apps/cli/src/index.ts approve-request --id <request-id>
-npx tsx apps/cli/src/index.ts audit --actor ada@acme.com --table customers
-npx tsx apps/cli/src/index.ts export-evidence --format pdf --out evidence.pdf
+./scripts/demo_advance.sh
 ```
 
-`superbase login` starts a device-code flow. Approve it in the web UI while signed in with SSO. The CLI stores a short-lived token (not a human-impersonation header).
+The 25 in-flight orders close as `RESOLVED_LATE_ARRIVAL`. The other 35 are confirmed with a root-cause tag.
 
-`SERVICE_TOKEN` is a separate automation credential. It is labeled as a service account and cannot approve unmask requests.
-
-## Environment
-
-See `.env.example`. Important variables:
-
-- `DATABASE_URL` — SuperBase metadata Postgres
-- `ENCRYPTION_KEY` — 32-byte hex key for connection secrets
-- `SESSION_SECRET` — web session cookie
-- `SSO_*` — Google / Okta / Azure
-- `SERVICE_TOKEN` — optional automation token
-- `LOG_LEVEL` — Fastify log level (`info` by default)
-
-## Docs
-
-- [Architecture](docs/ARCHITECTURE.md)
-- [API](docs/API.md)
-- [Development](docs/DEVELOPMENT.md)
-
-## Compare data across databases
-
-**Connections** stores database logins; **Compare** matches two tables (or two custom SELECTs) row by row.
-The comparison runs in `apps/worker`, a wrapper over Google's
-[Data Validation Tool](https://github.com/GoogleCloudPlatform/professional-services-data-validator) (Apache-2.0).
-Postgres and MySQL/MariaDB have been run end to end. The other connectors are untested.
-
-Outside Docker the worker needs Python 3.11 (3.13 fails to install):
+To start over:
 
 ```bash
-python3.11 -m venv .venv-worker
-.venv-worker/bin/pip install -r apps/worker/requirements.txt
-RECONCILE_PYTHON="$PWD/.venv-worker/bin/python" npm run dev
+docker compose down -v
 ```
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before running this anywhere but your own machine.
+The advance step moves only the worker's clock, so after it, times shown for worker events run 25 minutes ahead.
+
+## Tests
+
+```bash
+python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt && pytest
+```
+
+```bash
+cd web && npm ci && npm run build
+```
+
+## Configuration
+
+A pipeline is one YAML file: [configs/sap_pg_bq_orders.yaml](configs/sap_pg_bq_orders.yaml). Point the worker at it with `PIPELINE_CONFIG`.
+
+| Variable | Used by | Meaning |
+| --- | --- | --- |
+| `SAP_DSN`, `PG_REPLICA_DSN`, `BQ_DSN` | worker | Read-only sources. `BQ_DSN=bigquery://<project>` uses BigQuery; a Postgres DSN is the local stand-in. |
+| `CONTROL_PLANE_URL`, `INGEST_TOKEN` | worker, api | Where to report, and the shared bearer token. |
+| `STATE_DB` | worker | Quarantine state file. Keep it on a durable volume. |
+| `PRIVACY_MODE`, `PRIVACY_SECRET` | worker | Overrides the YAML mode. The secret keys the digests and never leaves the worker. |
+| `DATABASE_URL` | api | Metadata database. |
+| `CUSTOMER_RESYNC_WEBHOOK_URL` | api | Receives re-sync requests. |
+| `ALERT_WEBHOOK_URL` | api | Slack-compatible incoming webhook. |
+
+### Privacy modes
+
+| Mode | Keys sent | Field values sent |
+| --- | --- | --- |
+| `full` | plain | plain |
+| `plaintext_keys_only` | plain | HMAC-SHA256 digests |
+| `mask_values` | plain | hidden |
+| `hash_only` | HMAC digests | digests |
+
+The sample YAML says `plaintext_keys_only`. **The Docker demo overrides it to `full`** because its data is synthetic. To see the private view, start fresh with:
+
+```bash
+PRIVACY_MODE=plaintext_keys_only docker compose up --build
+```
+
+In `hash_only` mode a re-sync request carries the digest, so your webhook needs its own way to map it back.
+
+## Engine rules
+
+1. Cutoff = oldest source watermark minus the safety buffer. A record changed after the cutoff is held.
+2. A divergent record is quarantined, and confirmed once it has been seen twice and outlived its grace period.
+3. A `directional_overrides` match shortens the grace period and raises severity. If the change is already older than that period, it is confirmed on first sight.
+4. A source lagging past `max_lag_sla_seconds` raises `PIPELINE_LAG_BREACH`, and newer records are not confirmed.
+5. A matching record closes quietly (`RESOLVED_LATE_ARRIVAL`) or as `RESOLVED` if it had been confirmed.
+
+### Where this differs from the original spec
+
+- Extract queries are not cut off per source. Doing so makes a just-changed record look missing from the other systems. The cutoff is applied after the three-way join.
+- Any key seen in one window, or still open, is looked up in all three sources.
+- Value drift is detected between any two sources, not only SAP and Postgres.
+- Digests are keyed (HMAC), because plain SHA-256 of an amount or a status is easy to guess.
+
+## Known limits (v0)
+
+- **No user authentication.** Anyone who can reach the dashboard can read diffs, acknowledge and request re-syncs, and the name recorded is whatever they type. Compose binds to localhost only. Add authentication and TLS before sharing it.
+- The BigQuery and SAP OData connectors have not been run against real services.
+- The watermark is the newest row timestamp, so a source with no recent writes looks stalled.
+- Incremental runs do not notice a change or delete that leaves `updated_at` untouched on a record that was in agreement. Run `python -m worker.main run --full` periodically.
+- Each run holds the extracted window in memory, and the first run reads everything.
+- The API creates its tables at startup and has no migrations.
+
+## Layout
+
+```
+configs/   pipeline specs
+worker/    data plane: connectors, engine, exporter
+api/       control plane
+web/       dashboard
+scripts/   demo seed, webhook sink, time advance
+founder/   research and planning notes from the earlier Keynaut prototype
+```
+
+## The other application in this repository
+
+`apps/`, `packages/` and `infra/` hold a second, separate app: the earlier Postgres masking tool, with
+screens for adding database connections and comparing them. It shares no code with the engine above.
+See [apps/README.md](apps/README.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

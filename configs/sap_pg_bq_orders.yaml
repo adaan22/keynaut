@@ -1,0 +1,68 @@
+version: "1.0"
+pipeline:
+  id: "sap-pg-bigquery-orders"
+  name: "Order-to-Cash Reconciliation"
+  schedule: "*/5 * * * *"
+  privacy_mode: "plaintext_keys_only" # full | plaintext_keys_only | mask_values | hash_only
+
+sources:
+  sap:
+    type: "sap_staging" # or sap_odata (needs entity_set)
+    connection_env: "SAP_DSN"
+    watermark_query: "SELECT MAX(aedat) AS wm FROM sap_vbak"
+    extract_query: |
+      SELECT
+        vbeln AS order_id,
+        CAST(netwr AS DECIMAL(12,2)) AS net_amount,
+        waerk AS currency,
+        CASE gbstk WHEN 'C' THEN 'COMPLETED' WHEN 'B' THEN 'PENDING' ELSE 'CANCELLED' END AS status,
+        aedat AS updated_at
+      FROM sap_vbak
+      WHERE aedat >= :window_start AND aedat <= :cutoff_watermark
+
+  postgres:
+    type: "postgres"
+    connection_env: "PG_REPLICA_DSN"
+    watermark_query: "SELECT MAX(updated_at) AS wm FROM orders"
+    extract_query: |
+      SELECT
+        sap_order_id AS order_id,
+        CAST(total_amount AS DECIMAL(12,2)) AS net_amount,
+        currency,
+        UPPER(status) AS status,
+        updated_at
+      FROM orders
+      WHERE updated_at >= :window_start AND updated_at <= :cutoff_watermark
+
+  bigquery:
+    type: "bigquery"
+    connection_env: "BQ_DSN"
+    watermark_query: "SELECT MAX(ingested_at) AS wm FROM analytics.fct_orders_v2"
+    extract_query: |
+      SELECT
+        order_id,
+        CAST(net_amount AS DECIMAL(12,2)) AS net_amount,
+        currency,
+        UPPER(order_status) AS status,
+        updated_at
+      FROM analytics.fct_orders_v2
+      WHERE updated_at >= :window_start AND updated_at <= :cutoff_watermark
+
+reconciliation:
+  primary_key: "order_id"
+  version_column: "updated_at"
+  safety_buffer_seconds: 120
+  grace_period_seconds: 1200       # 20m quarantine before alerting
+  max_lag_sla_seconds: 3600        # 60m pipeline stall threshold
+  compare_fields:
+    - name: "net_amount"
+      tolerance: 0.01              # Floating/rounding tolerance
+    - name: "currency"
+    - name: "status"
+  directional_overrides:
+    - condition: "sap.status == 'CANCELLED' AND postgres.status == 'COMPLETED'"
+      grace_period_seconds: 300    # Critical revocation failure: alert after 5m
+      severity: "CRITICAL"
+
+remediation:
+  replay_webhook_url_env: "CUSTOMER_RESYNC_WEBHOOK_URL"

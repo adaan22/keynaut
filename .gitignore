@@ -9,3 +9,7 @@ coverage/
 .env.*
 !.env.example
 .venv-worker/
+__pycache__/
+.pytest_cache/
+.venv/
+*.db
