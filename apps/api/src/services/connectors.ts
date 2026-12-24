@@ -6,6 +6,11 @@ const field = (
   extra: Partial<ConnectorField> = {},
 ): ConnectorField => ({ name, label, input: "text", required: true, ...extra });
 
+const tls = (options: string[]): ConnectorField =>
+  field("ssl_mode", "Encryption", { input: "select", options, required: false });
+
+const ca = field("ca_certificate", "CA certificate (PEM, optional)", { input: "textarea", required: false });
+
 const server = (port: number): ConnectorField[] => [
   field("host", "Host", { placeholder: "db.internal" }),
   field("port", "Port", { input: "number", placeholder: String(port) }),
@@ -19,14 +24,14 @@ export const CONNECTORS: ConnectorType[] = [
     type: "Postgres",
     label: "Postgres (incl. Cloud SQL)",
     tested: true,
-    fields: [...server(5432), field("database", "Database")],
+    fields: [...server(5432), field("database", "Database"), tls(["verify-full", "require", "prefer", "disable"]), ca],
   },
   {
     type: "MySQL",
     label: "MySQL / MariaDB (incl. Cloud SQL)",
     tested: true,
     note: "The server needs its time zone tables loaded (mysql_tzinfo_to_sql).",
-    fields: [...server(3306), field("database", "Database")],
+    fields: [...server(3306), field("database", "Database"), tls(["verify-full", "disable"]), ca],
   },
   {
     type: "Oracle",
@@ -73,7 +78,14 @@ export function cleanConfig(type: string, input: Record<string, string>): Record
   }
   const config: Record<string, string> = {};
   for (const item of connector.fields) {
-    const value = input[item.name]?.trim() ? input[item.name] : "";
+    let value = input[item.name]?.trim() ? input[item.name] : "";
+    if (item.options) {
+      // The first option is the safe default.
+      value ||= item.options[0];
+      if (!item.options.includes(value)) {
+        throw Object.assign(new Error(`${item.label} must be one of ${item.options.join(", ")}`), { statusCode: 400 });
+      }
+    }
     if (item.required && !value) {
       throw Object.assign(new Error(`${item.label} is required`), { statusCode: 400 });
     }

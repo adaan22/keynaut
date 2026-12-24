@@ -190,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Button
             variant="outline"
             size="sm"
-            className="mt-3 w-full border-white text-white hover:bg-white hover:text-brand"
+            className="mt-3 w-full border-white bg-transparent text-white hover:bg-white hover:text-brand"
             onClick={() => void logout()}
           >
             <LogOut className="mr-2 h-3.5 w-3.5" />

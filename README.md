@@ -139,3 +139,5 @@ python3.11 -m venv .venv-worker
 .venv-worker/bin/pip install -r apps/worker/requirements.txt
 RECONCILE_PYTHON="$PWD/.venv-worker/bin/python" npm run dev
 ```
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before running this anywhere but your own machine.

@@ -144,6 +144,9 @@ export async function completeAuthorization(
   if (!email || !subject) {
     throw Object.assign(new Error("SSO provider did not return an email and subject"), { statusCode: 400 });
   }
+  if (claims?.email_verified === false) {
+    throw Object.assign(new Error("Your SSO provider has not verified that email address"), { statusCode: 403 });
+  }
   const hd = typeof claims?.hd === "string" ? claims.hd : undefined;
   const tid = typeof claims?.tid === "string" ? claims.tid : undefined;
   return {

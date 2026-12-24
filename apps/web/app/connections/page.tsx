@@ -127,7 +127,19 @@ export default function ConnectionsPage() {
                   className={field.input === "textarea" ? "space-y-2 md:col-span-2" : "space-y-2"}
                 >
                   <Label htmlFor={field.name}>{field.label}</Label>
-                  {field.input === "textarea" ? (
+                  {field.input === "select" ? (
+                    <select
+                      id={field.name}
+                      name={field.name}
+                      className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                    >
+                      {field.options?.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.input === "textarea" ? (
                     <Textarea id={field.name} name={field.name} required={field.required} rows={6} />
                   ) : (
                     <Input

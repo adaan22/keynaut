@@ -25,6 +25,7 @@ describe("cleanConfig", () => {
     const config = cleanConfig("Postgres", {
       host: "h", port: "5432", user: "u", password: "p", database: "d", secret_manager_type: "gcp",
     });
-    expect(Object.keys(config)).toEqual(["host", "port", "user", "password", "database"]);
+    expect(config.ssl_mode).toBe("verify-full");
+    expect(Object.keys(config)).toEqual(["host", "port", "user", "password", "database", "ssl_mode", "ca_certificate"]);
   });
 });

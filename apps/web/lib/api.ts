@@ -8,6 +8,9 @@ import type {
   Comparison,
   ComparisonDefinition,
   ComparisonResult,
+  Issue,
+  Run,
+  Schedule,
   ConnectorType,
   DataSource,
   CustomClassifier,
@@ -102,8 +105,18 @@ export const api = {
     request<DataSource>("/api/sources", { method: "POST", body: JSON.stringify(body) }),
   deleteSource: (id: string) => request<{ ok: true }>(`/api/sources/${id}`, { method: "DELETE", body: "{}" }),
   comparisons: () => request<Comparison[]>("/api/comparisons"),
-  createComparison: (body: ComparisonDefinition & { name: string; sourceId: string; targetId: string }) =>
+  createComparison: (
+    body: ComparisonDefinition & Schedule & { name: string; sourceId: string; targetId: string },
+  ) =>
     request<Comparison>("/api/comparisons", { method: "POST", body: JSON.stringify(body) }),
+  updateSchedule: (id: string, body: Schedule) =>
+    request<Comparison>(`/api/comparisons/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteComparison: (id: string) =>
+    request<{ ok: true }>(`/api/comparisons/${id}`, { method: "DELETE", body: "{}" }),
+  comparisonHistory: (id: string) =>
+    request<{ runs: Run[]; issues: Issue[] }>(`/api/comparisons/${id}/history`),
+  acknowledgeIssue: (id: string, issueId: string) =>
+    request<{ ok: true }>(`/api/comparisons/${id}/issues/${issueId}/acknowledge`, { method: "POST", body: "{}" }),
   runComparison: (id: string) =>
     request<ComparisonResult>(`/api/comparisons/${id}/run`, { method: "POST", body: "{}" }),
   providers: () => request<{ providers: SsoProviderInfo[]; webUrl: string }>("/api/auth/providers"),

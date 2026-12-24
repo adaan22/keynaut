@@ -10,7 +10,8 @@ function badRequest(message: string): Error {
 
 /** Both sides must be tables, or both custom SELECTs. */
 export function checkDefinition(input: ComparisonDefinition): ComparisonDefinition {
-  const custom = Boolean(input.sourceRef.query?.trim() || input.targetRef.query?.trim());
+  const middle = input.middleId ? (input.middleRef ?? {}) : null;
+  const custom = [input.sourceRef, input.targetRef, middle].some((side) => side?.query?.trim());
   const ref = (side: ComparisonDefinition["sourceRef"], label: string) => {
     if (custom) {
       if (!side.query?.trim()) throw badRequest(`Give custom SQL for both sides (${label} is empty)`);
@@ -29,6 +30,7 @@ export function checkDefinition(input: ComparisonDefinition): ComparisonDefiniti
   return {
     sourceRef: ref(input.sourceRef, "Source"),
     targetRef: ref(input.targetRef, "Target"),
+    ...(middle ? { middleId: input.middleId, middleRef: ref(middle, "Middle") } : {}),
     keys: names(input.keys),
     fields: names(input.fields),
   };

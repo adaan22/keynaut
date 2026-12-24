@@ -4,26 +4,40 @@ import { currentActor, sendError } from "../http.js";
 import type { Actor } from "../services/auth.js";
 import { checkDefinition } from "../services/comparison-input.js";
 import { CONNECTORS } from "../services/connectors.js";
+import { issuesToCsv } from "../services/issues.js";
 import {
+  acknowledgeIssue,
+  comparisonHistory,
   createComparison,
   createSource,
+  deleteComparison,
   deleteSource,
+  exportIssues,
   listComparisons,
   listSources,
   runComparison,
+  updateSchedule,
 } from "../services/reconcile.js";
 
 const idParams = z.object({ id: z.string().uuid() });
 const name = z.string().trim().min(1).max(100);
 const ref = z.object({ table: z.string().max(200).optional(), query: z.string().max(20_000).optional() });
 
-const sourceBody = z.object({ name, type: z.string(), config: z.record(z.string().max(20_000)) });
+const schedule = {
+  intervalMinutes: z.number().int().min(1).max(10_080).nullable().default(null),
+  graceMinutes: z.number().int().min(0).max(10_080).default(0),
+};
+
+const sourceBody = z.object({ name, type: z.string(), config: z.record(z.string(), z.string().max(20_000)) });
 const comparisonBody = z.object({
   name,
   sourceId: z.string().uuid(),
   targetId: z.string().uuid(),
   sourceRef: ref,
   targetRef: ref,
+  middleId: z.string().uuid().nullish(),
+  middleRef: ref.nullish(),
+  ...schedule,
   keys: z.array(z.string()).max(10),
   fields: z.array(z.string()).max(200),
 });
@@ -63,6 +77,36 @@ export async function reconcileRoutes(app: FastifyInstance) {
       const body = comparisonBody.parse(request.body);
       const definition = checkDefinition(body);
       return createComparison({ ...body, definition }, actor);
+    }),
+  );
+  app.patch("/api/comparisons/:id", (request, reply) =>
+    handle(request, reply, (actor) =>
+      updateSchedule(idParams.parse(request.params).id, z.object(schedule).parse(request.body), actor),
+    ),
+  );
+  app.delete("/api/comparisons/:id", (request, reply) =>
+    handle(request, reply, async (actor) => {
+      await deleteComparison(idParams.parse(request.params).id, actor);
+      return { ok: true };
+    }),
+  );
+  app.get("/api/comparisons/:id/history", (request, reply) =>
+    handle(request, reply, (actor) => comparisonHistory(idParams.parse(request.params).id, actor)),
+  );
+  app.get("/api/comparisons/:id/issues.csv", (request, reply) =>
+    handle(request, reply, async (actor) => {
+      const issues = await exportIssues(idParams.parse(request.params).id, actor);
+      return reply
+        .header("content-type", "text/csv; charset=utf-8")
+        .header("content-disposition", 'attachment; filename="mismatches.csv"')
+        .send(issuesToCsv(issues));
+    }),
+  );
+  app.post("/api/comparisons/:id/issues/:issueId/acknowledge", (request, reply) =>
+    handle(request, reply, async (actor) => {
+      const params = idParams.extend({ issueId: z.string().uuid() }).parse(request.params);
+      await acknowledgeIssue(params.id, params.issueId, actor);
+      return { ok: true };
     }),
   );
   app.post("/api/comparisons/:id/run", (request, reply) =>

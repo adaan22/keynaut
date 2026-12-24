@@ -32,7 +32,7 @@ export function sourcePool(connection: SourceConnection): pg.Pool {
     database: connection.databaseName,
     user: connection.username,
     password: decryptSecret(connection.passwordEncrypted, config.encryptionKey),
-    ssl: connection.ssl ? { rejectUnauthorized: false } : false,
+    ssl: connection.ssl ? { rejectUnauthorized: !config.sourceTlsInsecure } : false,
     max: 4,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 10_000,
@@ -66,7 +66,7 @@ export async function testSourceConnection(input: {
     database: input.database,
     user: input.user,
     password: input.password,
-    ssl: input.ssl ? { rejectUnauthorized: false } : false,
+    ssl: input.ssl ? { rejectUnauthorized: !config.sourceTlsInsecure } : false,
     max: 1,
     connectionTimeoutMillis: 5000,
   });

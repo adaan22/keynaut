@@ -223,3 +223,36 @@ CREATE TABLE IF NOT EXISTS comparisons (
   created_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS middle_id UUID REFERENCES data_sources(id) ON DELETE CASCADE;
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS interval_minutes INTEGER;
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS grace_minutes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS next_run_at TIMESTAMPTZ;
+ALTER TABLE comparisons ADD COLUMN IF NOT EXISTS running_since TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS comparison_runs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  comparison_id UUID NOT NULL REFERENCES comparisons(id) ON DELETE CASCADE,
+  trigger TEXT NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  source_rows BIGINT,
+  target_rows BIGINT,
+  counts JSONB,
+  error TEXT
+);
+CREATE INDEX IF NOT EXISTS comparison_runs_idx ON comparison_runs (comparison_id, started_at DESC);
+
+-- Keys and column names only; row values are never stored.
+CREATE TABLE IF NOT EXISTS comparison_issues (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  comparison_id UUID NOT NULL REFERENCES comparisons(id) ON DELETE CASCADE,
+  row_key JSONB NOT NULL,
+  kind TEXT NOT NULL,
+  hop INTEGER,
+  fields JSONB NOT NULL,
+  status TEXT NOT NULL,
+  acknowledged BOOLEAN NOT NULL DEFAULT false,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (comparison_id, row_key)
+);

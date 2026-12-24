@@ -56,7 +56,16 @@ export const config = {
   queryMaxRows: Number(process.env.QUERY_MAX_ROWS ?? 1000),
   /** Python with apps/worker/requirements.txt installed (3.11 works; 3.13 does not). */
   reconcilePython: optional("RECONCILE_PYTHON", "python3"),
-  reconcileTimeoutMs: Number(process.env.RECONCILE_TIMEOUT_MS ?? 120_000),
+  reconcileTimeoutMs: Number(process.env.RECONCILE_TIMEOUT_MS ?? 300_000),
+  reconcileConcurrency: Math.max(1, Number(process.env.RECONCILE_CONCURRENCY ?? 2)),
+  /** Escape hatch for a source database whose certificate cannot be verified. */
+  sourceTlsInsecure: flag("SOURCE_TLS_INSECURE"),
+  /** If set, only these email domains can sign in. */
+  allowedEmailDomains: optional("ALLOWED_EMAIL_DOMAINS")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean),
+  reconcileMaxRows: Number(process.env.RECONCILE_MAX_ROWS ?? 500_000),
   serviceToken: optional("SERVICE_TOKEN"),
   cliTokenTtlHours: Number(process.env.CLI_TOKEN_TTL_HOURS ?? 8),
   sso: {

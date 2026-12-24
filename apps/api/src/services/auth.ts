@@ -49,6 +49,10 @@ export async function upsertUser(input: {
   groups?: string[];
 }): Promise<Actor> {
   const email = input.email.trim().toLowerCase();
+  const domain = email.split("@")[1] ?? "";
+  if (config.allowedEmailDomains.length > 0 && !config.allowedEmailDomains.includes(domain)) {
+    throw Object.assign(new Error("Your email domain is not allowed to sign in here"), { statusCode: 403 });
+  }
   const name = input.name.trim() || email.split("@")[0] || "User";
   const orgDomain = (input.orgDomain ?? email.split("@")[1] ?? "").toLowerCase() || null;
   const groups = input.groups ?? [];
@@ -137,7 +141,11 @@ export async function resolveActor(request: FastifyRequest): Promise<Actor | nul
 }
 
 export async function requireActor(request: FastifyRequest): Promise<Actor> {
-  const actor = await resolveActor(request);
+  let actor = await resolveActor(request);
+  const domains = config.allowedEmailDomains;
+  if (actor && actor.kind !== "service" && domains.length > 0 && !domains.includes(actor.email.split("@")[1] ?? "")) {
+    actor = null;
+  }
   if (!actor) {
     throw Object.assign(new Error("Sign in with SSO to continue"), { statusCode: 401 });
   }

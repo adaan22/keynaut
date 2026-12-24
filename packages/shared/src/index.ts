@@ -375,7 +375,8 @@ export function assertUnmaskDuration(minutes: number): number {
 export type ConnectorField = {
   name: string;
   label: string;
-  input: "text" | "number" | "password" | "textarea";
+  input: "text" | "number" | "password" | "textarea" | "select";
+  options?: string[];
   required: boolean;
   placeholder?: string;
 };
@@ -394,19 +395,58 @@ export type DataSource = { id: string; name: string; type: string; createdAt: st
 export type ComparisonDefinition = {
   sourceRef: { table?: string; query?: string };
   targetRef: { table?: string; query?: string };
+  /** The optional step between source and target, for finding which hop broke. */
+  middleId?: string | null;
+  middleRef?: { table?: string; query?: string } | null;
   keys: string[];
   fields: string[];
 };
 
-export type Comparison = ComparisonDefinition & {
-  id: string;
-  name: string;
-  sourceId: string;
-  targetId: string;
-  createdAt: string;
+export type Schedule = {
+  /** Null means run by hand only. */
+  intervalMinutes: number | null;
+  /** How long a mismatch must survive before it counts as confirmed. */
+  graceMinutes: number;
 };
 
+export type Comparison = ComparisonDefinition &
+  Schedule & {
+    id: string;
+    name: string;
+    sourceId: string;
+    targetId: string;
+    createdAt: string;
+    openIssues: number;
+    pendingIssues: number;
+    lastRunAt: string | null;
+    lastError: string | null;
+  };
+
 export type MismatchKind = "missing_in_target" | "missing_in_source" | "different";
+
+export type IssueStatus = "pending" | "open" | "healed" | "resolved";
+
+export type Issue = {
+  id: string;
+  key: Record<string, string>;
+  kind: MismatchKind;
+  hop: number | null;
+  fields: string[];
+  status: IssueStatus;
+  acknowledged: boolean;
+  firstSeenAt: string;
+  lastSeenAt: string;
+};
+
+export type Run = {
+  id: string;
+  trigger: "manual" | "schedule";
+  startedAt: string;
+  sourceRows: number | null;
+  targetRows: number | null;
+  counts: Record<MismatchKind, number> | null;
+  error: string | null;
+};
 
 export type ComparisonResult = {
   sourceRows: number;
@@ -416,6 +456,7 @@ export type ComparisonResult = {
   mismatches: Array<{
     key: Record<string, string>;
     kind: MismatchKind;
+    hop: number | null;
     fields: Array<{ name: string; source: string | null; target: string | null }>;
   }>;
   truncated: boolean;

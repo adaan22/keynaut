@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
 import formbody from "@fastify/formbody";
 import secureSession from "@fastify/secure-session";
 import { config, DEFAULT_ENCRYPTION_KEY, DEFAULT_SESSION_SECRET } from "./config.js";
@@ -17,6 +18,7 @@ import { setupRoutes } from "./routes/setup.js";
 import { slackRoutes } from "./routes/slack.js";
 import { requireActor } from "./services/auth.js";
 import { tickWorker } from "./services/jobs.js";
+import { tickSchedule } from "./services/reconcile.js";
 import { findInsecureSettings } from "./startup-checks.js";
 
 const app = Fastify({
@@ -46,6 +48,7 @@ await app.register(cors, {
   credentials: true,
 });
 await app.register(cookie);
+await app.register(rateLimit, { max: 600, timeWindow: "1 minute" });
 await app.register(formbody);
 await app.register(secureSession, {
   cookieName: "superbase.sid",
@@ -104,17 +107,17 @@ const insecureSettings = findInsecureSettings({
   sessionSecret: config.sessionSecret,
   defaultEncryptionKey: DEFAULT_ENCRYPTION_KEY,
   defaultSessionSecret: DEFAULT_SESSION_SECRET,
+  devSignIn: config.sso.devEnabled,
+  cookieSecure: config.cookieSecure,
+  ssoProviders: [config.sso.google, config.sso.okta, config.sso.azure].filter((p) => p.clientId).length,
+  allowedEmailDomains: config.allowedEmailDomains,
+  sharedAzureTenant:
+    Boolean(config.sso.azure.clientId) && ["common", "organizations", "consumers"].includes(config.sso.azure.tenantId),
 });
 if (insecureSettings.length > 0) {
   for (const problem of insecureSettings) app.log.error(problem);
   process.exit(1);
 }
-if (config.nodeEnv === "production" && config.sso.devEnabled) {
-  app.log.warn(
-    "Local development sign-in is on. It accepts any email, so approvals do not prove who approved. Configure an SSO provider and set SSO_DEV_ENABLED=false.",
-  );
-}
-
 try {
   await migrate();
   await seedDemo();
@@ -139,6 +142,10 @@ try {
     });
   }, config.workerIntervalMs);
   worker.unref?.();
+  const scheduler = setInterval(() => {
+    void tickSchedule({ error: (error) => app.log.error(error) });
+  }, 5_000);
+  scheduler.unref?.();
 } catch (error) {
   app.log.error(error);
   await pool.end();

@@ -45,7 +45,7 @@ function uniqueNames(names: string[]): string[] {
   });
 }
 
-function mapQueryError(error: unknown): Error {
+export function mapQueryError(error: unknown): Error {
   const code = (error as { code?: string } | null)?.code;
   const message = error instanceof Error ? error.message : "Query failed";
   if (code === PG_QUERY_CANCELED) {
@@ -53,7 +53,13 @@ function mapQueryError(error: unknown): Error {
       statusCode: 408,
     });
   }
-  if (typeof code === "string" && /^(42|22|23)/.test(code)) {
+  // Data and constraint errors quote row values, which would bypass masking.
+  if (typeof code === "string" && /^(22|23|P0)/.test(code)) {
+    return Object.assign(new Error(`The database rejected the query while reading a value (code ${code})`), {
+      statusCode: 400,
+    });
+  }
+  if (typeof code === "string" && code.startsWith("42")) {
     return Object.assign(new Error(message), { statusCode: 400 });
   }
   return error instanceof Error ? error : new Error(message);
