@@ -54,6 +54,9 @@ export const config = {
   scanMaxAttempts: Number(process.env.SCAN_MAX_ATTEMPTS ?? 3),
   queryTimeoutMs: Number(process.env.QUERY_TIMEOUT_MS ?? 10_000),
   queryMaxRows: Number(process.env.QUERY_MAX_ROWS ?? 1000),
+  /** Python with apps/worker/requirements.txt installed (3.11 works; 3.13 does not). */
+  reconcilePython: optional("RECONCILE_PYTHON", "python3"),
+  reconcileTimeoutMs: Number(process.env.RECONCILE_TIMEOUT_MS ?? 120_000),
   serviceToken: optional("SERVICE_TOKEN"),
   cliTokenTtlHours: Number(process.env.CLI_TOKEN_TTL_HOURS ?? 8),
   sso: {

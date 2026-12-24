@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (loading || !user || !setup) return;
-    const exempt = ["/setup", "/device", "/welcome"].some((path) => pathname.startsWith(path));
+    const exempt = ["/setup", "/device", "/welcome", "/connections", "/compare"].some((path) => pathname.startsWith(path));
     if (!setup.completed && !exempt) {
       router.replace("/setup");
     }

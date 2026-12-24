@@ -1,0 +1,2 @@
+google-pso-data-validator==8.11.0
+PyMySQL==1.2.4

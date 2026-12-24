@@ -370,3 +370,53 @@ export function assertUnmaskDuration(minutes: number): number {
   }
   return minutes;
 }
+
+/** A form field for a connector. `name` matches the Data Validation Tool's flag, with underscores. */
+export type ConnectorField = {
+  name: string;
+  label: string;
+  input: "text" | "number" | "password" | "textarea";
+  required: boolean;
+  placeholder?: string;
+};
+
+export type ConnectorType = {
+  type: string;
+  label: string;
+  /** False means the form exists but nobody has run it against a real server yet. */
+  tested: boolean;
+  note?: string;
+  fields: ConnectorField[];
+};
+
+export type DataSource = { id: string; name: string; type: string; createdAt: string };
+
+export type ComparisonDefinition = {
+  sourceRef: { table?: string; query?: string };
+  targetRef: { table?: string; query?: string };
+  keys: string[];
+  fields: string[];
+};
+
+export type Comparison = ComparisonDefinition & {
+  id: string;
+  name: string;
+  sourceId: string;
+  targetId: string;
+  createdAt: string;
+};
+
+export type MismatchKind = "missing_in_target" | "missing_in_source" | "different";
+
+export type ComparisonResult = {
+  sourceRows: number;
+  targetRows: number;
+  comparedFields: string[];
+  counts: Record<MismatchKind, number>;
+  mismatches: Array<{
+    key: Record<string, string>;
+    kind: MismatchKind;
+    fields: Array<{ name: string; source: string | null; target: string | null }>;
+  }>;
+  truncated: boolean;
+};

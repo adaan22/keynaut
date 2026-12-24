@@ -5,6 +5,11 @@ import type {
   AuditEvent,
   Classification,
   ClassifierMatchKind,
+  Comparison,
+  ComparisonDefinition,
+  ComparisonResult,
+  ConnectorType,
+  DataSource,
   CustomClassifier,
   EvidencePack,
   MaskedTableData,
@@ -91,6 +96,16 @@ function auditQuery(query: AuditQuery = {}): string {
 }
 
 export const api = {
+  connectors: () => request<ConnectorType[]>("/api/connectors"),
+  sources: () => request<DataSource[]>("/api/sources"),
+  createSource: (body: { name: string; type: string; config: Record<string, string> }) =>
+    request<DataSource>("/api/sources", { method: "POST", body: JSON.stringify(body) }),
+  deleteSource: (id: string) => request<{ ok: true }>(`/api/sources/${id}`, { method: "DELETE", body: "{}" }),
+  comparisons: () => request<Comparison[]>("/api/comparisons"),
+  createComparison: (body: ComparisonDefinition & { name: string; sourceId: string; targetId: string }) =>
+    request<Comparison>("/api/comparisons", { method: "POST", body: JSON.stringify(body) }),
+  runComparison: (id: string) =>
+    request<ComparisonResult>(`/api/comparisons/${id}/run`, { method: "POST", body: "{}" }),
   providers: () => request<{ providers: SsoProviderInfo[]; webUrl: string }>("/api/auth/providers"),
   me: () => request<User>("/api/auth/me"),
   logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST", body: "{}" }),

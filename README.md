@@ -124,3 +124,18 @@ See `.env.example`. Important variables:
 - [Architecture](docs/ARCHITECTURE.md)
 - [API](docs/API.md)
 - [Development](docs/DEVELOPMENT.md)
+
+## Compare data across databases
+
+**Connections** stores database logins; **Compare** matches two tables (or two custom SELECTs) row by row.
+The comparison runs in `apps/worker`, a wrapper over Google's
+[Data Validation Tool](https://github.com/GoogleCloudPlatform/professional-services-data-validator) (Apache-2.0).
+Postgres and MySQL/MariaDB have been run end to end. The other connectors are untested.
+
+Outside Docker the worker needs Python 3.11 (3.13 fails to install):
+
+```bash
+python3.11 -m venv .venv-worker
+.venv-worker/bin/pip install -r apps/worker/requirements.txt
+RECONCILE_PYTHON="$PWD/.venv-worker/bin/python" npm run dev
+```

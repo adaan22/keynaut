@@ -11,6 +11,7 @@ import { authRoutes } from "./routes/auth.js";
 import { policyRoutes } from "./routes/policy.js";
 import { projectRoutes } from "./routes/projects.js";
 import { queryRoutes } from "./routes/query.js";
+import { reconcileRoutes } from "./routes/reconcile.js";
 import { requestRoutes } from "./routes/requests.js";
 import { setupRoutes } from "./routes/setup.js";
 import { slackRoutes } from "./routes/slack.js";
@@ -93,6 +94,7 @@ await app.register(setupRoutes);
 await app.register(projectRoutes);
 await app.register(policyRoutes);
 await app.register(queryRoutes);
+await app.register(reconcileRoutes);
 await app.register(requestRoutes);
 await app.register(slackRoutes);
 

@@ -204,3 +204,22 @@ CREATE TABLE IF NOT EXISTS custom_classifiers (
 CREATE INDEX IF NOT EXISTS custom_classifiers_project_idx ON custom_classifiers (project_id);
 
 ALTER TABLE scanned_columns ADD COLUMN IF NOT EXISTS classified_by TEXT;
+
+CREATE TABLE IF NOT EXISTS data_sources (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  config_encrypted TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS comparisons (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  source_id UUID NOT NULL REFERENCES data_sources(id) ON DELETE CASCADE,
+  target_id UUID NOT NULL REFERENCES data_sources(id) ON DELETE CASCADE,
+  definition JSONB NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

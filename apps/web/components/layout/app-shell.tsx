@@ -22,6 +22,8 @@ import { displayUser, useAuth } from "@/lib/auth";
 const GLOBAL_NAV = [
   { href: "/", label: "Projects" },
   { href: "/projects/new", label: "New project" },
+  { href: "/connections", label: "Connections" },
+  { href: "/compare", label: "Compare" },
   { href: "/setup", label: "Setup" },
 ] as const;
 
@@ -137,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Brand href="/" onStage />
         </div>
 
-        <nav aria-label="Workspace" className="mt-5 flex gap-5 px-7 text-sm">
+        <nav aria-label="Workspace" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 px-7 text-sm">
           {GLOBAL_NAV.map((item) => (
             <Link
               key={item.href}
