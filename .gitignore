@@ -1,10 +1,11 @@
 node_modules/
-.next/
 dist/
-coverage/
-.turbo/
-*.tsbuildinfo
-.DS_Store
+__pycache__/
+.pytest_cache/
+.venv/
+*.db
 .env
 .env.*
 !.env.example
+*.tsbuildinfo
+.DS_Store

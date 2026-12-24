@@ -1,0 +1,6 @@
+*
+!worker
+!api
+!scripts
+!configs
+**/__pycache__

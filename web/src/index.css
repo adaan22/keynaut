@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono Variable", ui-monospace, monospace;
+  --color-canvas: #0b0f17;
+  --color-card: #131a26;
+  --color-line: #232d3f;
+  --color-ink: #e8ecf4;
+  --color-mute: #8a95a8;
+  --color-coral: #e0525d;
+  --color-hl: #ffd60a;
+  --color-ok: #3ecf8e;
+}
+
+.react-flow {
+  --xy-background-color: transparent;
+}
+
+.react-flow__handle {
+  opacity: 0;
+}
+
+body {
+  @apply bg-canvas font-sans text-sm text-ink antialiased;
+  color-scheme: dark;
+}
+
+.card {
+  @apply rounded-lg border border-line bg-card;
+}
+
+.btn {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs font-semibold hover:bg-line disabled:cursor-not-allowed disabled:opacity-40;
+}
+
+.btn-primary {
+  @apply border-coral bg-coral text-white hover:bg-coral/85;
+}
+
+.field {
+  @apply rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink;
+}
