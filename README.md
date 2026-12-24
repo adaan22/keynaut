@@ -123,3 +123,9 @@ web/       dashboard
 scripts/   demo seed, webhook sink, time advance
 founder/   research and planning notes from the earlier Keynaut prototype
 ```
+
+## The other application in this repository
+
+`apps/`, `packages/` and `infra/` hold a second, separate app: the earlier Postgres masking tool, with
+screens for adding database connections and comparing them. It shares no code with the engine above.
+See [apps/README.md](apps/README.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
